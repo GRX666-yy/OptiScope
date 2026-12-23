@@ -48,7 +48,7 @@ class ResearchModels(unittest.TestCase):
     def test_benders(self):
         d=examples[16]
         r=solve(dict(model=d))
-        baseline=solve(dict(model=d,engine='copt'))
+        baseline=solve(dict(model=d,engine='highs'))
         self.assertEqual(r['status'],'最优')
         self.assertAlmostEqual(r['events'][-1]['v'],baseline['events'][-1]['v'])
         self.assertAlmostEqual(r['events'][-1]['v'],146)
@@ -92,12 +92,12 @@ class ResearchModels(unittest.TestCase):
         self.assertEqual(truncated['status'],'可行')
         self.assertGreater(truncated['events'][-1]['v'],47)
 
-    def test_copt_templates(self):
+    def test_highs_templates(self):
         for k in (4,6,7,8,9,10):
             with self.subTest(k=k):
                 d=examples[k]
                 a=solve(dict(model=d))
-                b=solve(dict(model=d,engine='copt'))
+                b=solve(dict(model=d,engine='highs'))
                 self.assertIn(b['status'],('最优','可行'))
                 x=b['events'][-1]['x']
                 if k==8:
@@ -116,7 +116,7 @@ class ResearchModels(unittest.TestCase):
         import math
         for k in (11,12,13):
             d=examples[k]
-            r=solve(dict(model=d,engine='copt',budget_ms=3000))
+            r=solve(dict(model=d,engine='highs',budget_ms=3000))
             last=r['events'][-1]
             self.assertTrue(last['x'])
             for e in r['events']:

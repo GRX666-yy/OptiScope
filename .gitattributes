@@ -2,3 +2,5 @@
 *.cmd text eol=crlf
 *.png binary
 *.pb binary
+
+desktop/notices/*.txt -text -diff

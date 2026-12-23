@@ -8,10 +8,6 @@ from time import perf_counter
 
 
 def call(kind,source,d):
-    if kind=='sdk_copt':
-        from linear import solve_linear
-        r=solve_linear(d)
-        return dict(status=r['status'],events=r['events'][-1:])
     if kind=='sdk_ortools':
         import adapters
         fn={'maxflow':adapters.flow,'mincost':adapters.flow,'routing':adapters.routing}.get(d['type'],adapters.discrete)

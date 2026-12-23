@@ -46,7 +46,7 @@ async function run(){
   page.budget(event('3000'))
   for (const id of ['ip2','queens','jobs','cvrp','pack','cut2','cut3','facility','stock']) {
     const i = d.models.findIndex(m => m.id === id)
-    if (i < 0) { assert.ok(!process.env.LAB_COPT); continue }
+    assert.ok(i >= 0, id)
     page.selectModel(event(i))
     if (id === 'queens') page.draft(event('{"n":6}'))
     if (id === 'pack') page.selectEngine(event(1))

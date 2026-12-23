@@ -6,11 +6,10 @@ const families={
  assignment:'任务分配',binpack:'一维装箱',jobshop:'车间调度',queens:'N 皇后',
  maxflow:'最大流',mincost:'最小费用流',tsp:'旅行商 TSP',cvrp:'容量车辆路径 CVRP',vrptw:'时间窗路径 VRPTW'
 }
-const engineNames={copt:'COPT',highs:'HiGHS · SciPy',sat:'OR-Tools CP-SAT'}
 function alternatives(type){
- const keys=type==='knapsack'?['copt','highs']:['assignment','binpack','jobshop','queens','maxflow','mincost','routing','facility'].includes(type)?['copt']:[]
- return keys.filter(k=>k!=='copt'||runtime.copt)
-  .map(key=>[key,type==='facility'?'COPT · 整体 MILP':engineNames[key]])
+ if(type==='facility')return [['highs','HiGHS · 整体 MILP']]
+ if(type==='knapsack')return [['highs','HiGHS · SciPy']]
+ return ['assignment','binpack','jobshop','queens','maxflow','mincost','routing'].includes(type)?[['highs','HiGHS · MILP']]:[]
 }
 function currentType(){return request.model?.type||(request.file?request.format==='cp'?'cp':'linear':'replay')}
 function familyOf(d){
@@ -144,8 +143,8 @@ function compareOptions(){
  stop()
  const isBag=currentType()==='knapsack'
  $('compareIntro').textContent=isBag?'各求解器使用相同的价值、重量和容量。CP-SAT 需要整数数据。':'使用同一模型的原生求解模式，各求解器报告自己能提供的轨迹。'
- if(currentType()==='facility')$('compareIntro').textContent='同一设施选址模型，对比 COPT 分解求解与整体建模。'
- if(['maxflow','mincost'].includes(currentType()))$('compareIntro').textContent='仅 COPT 支持求解限时，OR-Tools 图算法按原生方式运行。'
+ if(currentType()==='facility')$('compareIntro').textContent='同一设施选址模型，对比 HiGHS 分解求解与整体建模。'
+ if(['maxflow','mincost'].includes(currentType()))$('compareIntro').textContent='仅 HiGHS 支持求解限时，OR-Tools 图算法按原生方式运行。'
  $('cmpLimit').hidden=$('budgetBox').hidden&&!['maxflow','mincost'].includes(currentType())
  const unit=+$('budgetUnit').value
  setLimit('cmpBudget',$('budget').valueAsNumber*unit,unit)
@@ -173,7 +172,7 @@ $('cmpStart').onclick=async()=>{
  $('result').hidden=true;$('run').disabled=true;$('save').disabled=true;$('map').disabled=true
  $('comparison').hidden=false;$('cmpClose').disabled=true;$('cmpSave').disabled=true
  $('cmpClock').value=1000
- $('cmpSummary').textContent=$('sample').selectedOptions[0].text+($('cmpLimit').hidden?'':(['maxflow','mincost'].includes(currentType())?' · COPT 限时 ':' · 每次限时 ')+duration(budget))
+ $('cmpSummary').textContent=$('sample').selectedOptions[0].text+($('cmpLimit').hidden?'':(['maxflow','mincost'].includes(currentType())?' · HiGHS 限时 ':' · 每次限时 ')+duration(budget))
  $('cmpNote').textContent=compareNote
  for(const item of comparisons){
   if(id!==serial)return

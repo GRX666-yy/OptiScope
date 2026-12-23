@@ -11,6 +11,6 @@
 !highs_adapter.py
 !linear.py
 !methods.py
-!copt_templates.py
+!highs_templates.py
 !solvers.json
 !examples.json

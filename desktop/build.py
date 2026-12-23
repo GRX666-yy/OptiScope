@@ -21,9 +21,9 @@ ASSETS = {
     'python.zip': ('https://www.python.org/ftp/python/3.14.4/python-3.14.4-embed-amd64.zip',
                    'cda80a9b1e75c0f1b4f9872ca1b417f0d19bce32facc811aea9180e70fad5fb9'),
 }
-APP = """app.py limits.py progress.py linear.py teaching.py methods.py copt_templates.py adapters.py
+APP = """app.py limits.py progress.py linear.py teaching.py methods.py highs_templates.py adapters.py
          registry.py knapsack.py highs_adapter.py interop.py index.html ui.js draw.js studio.js
-         insights.js research.js model_views.js projection.js projection.py ui.css studio.css insights.css research.css SOLVERS.md
+         insights.js research.js model_views.js projection.js projection.py ui.css studio.css insights.css research.css SOLVERS.md SOLVER_POLICY.md
          hub.js hub.css external.py solver_hub.py adapter_host.py""".split()
 
 
@@ -116,6 +116,13 @@ def build():
         manifest.append(Path('app')/name)
     shutil.copyfile(SRC/'Guide.txt',DIST/'使用说明.txt')
     manifest.append(Path('使用说明.txt'))
+    for source in sorted((SRC/'notices').glob('*')):
+        if source.suffix not in ('.md', '.txt'):
+            continue
+        dest=Path('notices')/source.name
+        (DIST/dest).parent.mkdir(exist_ok=True)
+        shutil.copyfile(source,DIST/dest)
+        manifest.append(dest)
     if '--ui-only' in sys.argv:
         return
     for relative,data in runtime():

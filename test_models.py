@@ -28,7 +28,7 @@ class Verify(unittest.TestCase):
     def test_import_limits(self):
         from unittest.mock import patch
         files = ROOT/'import-samples'
-        for name,fmt in [('copt.lp','lp'),('copt.mps','mps'),('same.mp.pb','mp'),('same.math.pb','math')]:
+        for name,fmt in [('same.lp','lp'),('same.mps','mps'),('same.mp.pb','mp'),('same.math.pb','math')]:
             for engine in ('auto','highs'):
                 with self.subTest(name=name,engine=engine):
                     req=dict(format=fmt,file=base64.b64encode((files/name).read_bytes()).decode(),
@@ -55,7 +55,7 @@ class Verify(unittest.TestCase):
 
     def test_mp_formats(self):
         from ortools.linear_solver import pywraplp
-        s=pywraplp.Solver.CreateSolver('SCIP')
+        s=pywraplp.Solver.CreateSolver('SAT')
         x=s.IntVar(0,10,'x')
         y=s.NumVar(0,9,'y')
         s.Add(x+y<=4.5)

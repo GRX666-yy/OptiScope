@@ -137,7 +137,7 @@ window.solverHub=function(){
    if(id==='hubPath'){
     const file=path.split('\\').pop().replace(/\.(py|exe)$/i,'')
     if(!$('hubName').value)$('hubName').value=file
-    const kind={copt_cmd:'copt',gurobi_cl:'gurobi',highs:'highs',cbc:'cbc'}[file.toLowerCase()]
+    const kind={highs:'highs',cbc:'cbc'}[file.toLowerCase()]
     if(!editing&&kind&&path.toLowerCase().endsWith('.exe'))$('hubKind').value=kind
     format(false)
    }

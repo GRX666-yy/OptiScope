@@ -15,7 +15,7 @@ CLIENT = [
 ]
 SERVER = [
     "app.py", "online.py", "mobile_models.py", "limits.py", "progress.py", "registry.py",
-    "adapters.py", "knapsack.py", "highs_adapter.py", "linear.py", "methods.py", "copt_templates.py",
+    "adapters.py", "knapsack.py", "highs_adapter.py", "linear.py", "methods.py", "highs_templates.py",
     "requirements-online.txt", "deploy/Dockerfile", "deploy/Dockerfile.dockerignore",
     "deploy/Caddyfile", "deploy/compose.yaml", "Start-Online.cmd", "test_online.py",
 ]

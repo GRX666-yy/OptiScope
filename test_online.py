@@ -17,9 +17,9 @@ from mobile_models import catalog, build_request, Invalid
 
 
 @contextmanager
-def running(copt=False):
+def running():
     keys = [secrets.token_urlsafe(24) for _ in range(2)]
-    with patch.dict(os.environ, OPTISCOPE_TOKENS=",".join(keys), OPTISCOPE_ENABLE_COPT=str(int(copt))):
+    with patch.dict(os.environ, OPTISCOPE_TOKENS=",".join(keys), OPTISCOPE_ENABLE_COPT="1"):
         app = create_app()
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
@@ -92,12 +92,12 @@ class Online(unittest.TestCase):
     def test_access(self):
         self.call("/catalog", owner=None, expected=401)
         cat = self.call("/catalog")["models"]
-        self.assertEqual(len(cat), 14)
+        self.assertEqual(len(cat), 18)
         self.assertNotIn("unsupported_template", str(cat))
         self.assertNotIn("COPT", str(cat))
         self.call("/jobs", {"file": "x"}, expected=400)
         self.call("/jobs", {"model": "x"*32768}, expected=413)
-        for change in (dict(id="unsupported_template"), dict(engine="copt"), dict(budget_ms=True), dict(budget_ms=60001),
+        for change in (dict(id="unsupported_template"), dict(engine="copt"), dict(engine="gurobi"), dict(engine="local_untrusted"), dict(budget_ms=True), dict(budget_ms=60001),
                        dict(data={"n": 21}), dict(data={"n": 8, "file": "x"})):
             self.call("/jobs", dict(dict(id="queens", engine="auto", budget_ms=500), **change), expected=400)
 
@@ -119,9 +119,14 @@ class Online(unittest.TestCase):
     def test_config(self):
         with patch.dict(os.environ, OPTISCOPE_TOKENS=""):
             self.assertRaises(RuntimeError, create_app)
-        self.assertEqual(len(catalog(True)), 18)
-        for model in catalog(True):
+        self.assertEqual(len(catalog()), 18)
+        for item in catalog():
+            self.assertTrue({e['id'] for e in item['engines']} <= {'auto','highs'})
+            for key in ('copt','gurobi','sdk_copt','local_other'):
+                with self.assertRaises(Invalid):
+                    build_request(dict(id=item['id'],engine=key,budget_ms=100),catalog())
+        for model in catalog():
             for engine in model["engines"]:
-                build_request(dict(id=model["id"], engine=engine["id"], budget_ms=100), catalog(True))
+                build_request(dict(id=model["id"], engine=engine["id"], budget_ms=100), catalog())
         with self.assertRaises(Invalid):
-            build_request(dict(id="ip2", engine="auto", budget_ms=1), catalog(False))
+            build_request(dict(id="ip2", engine="auto", budget_ms=1), catalog())

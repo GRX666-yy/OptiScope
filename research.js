@@ -427,10 +427,10 @@ for(const id of ['graph','trend'])$(id+'Save').onclick=()=>{
 let batch=null,labController=null
 function variants(){
  const b=batch.input
- if($('labMode').value==='cuts')return [{name:'COPT · 显式加割',options:{mode:'cuts'}},{name:'COPT · 原生 MIP',options:{mode:'native'}}]
+ if($('labMode').value==='cuts')return [{name:'HiGHS · 显式加割',options:{mode:'cuts'}},{name:'HiGHS · 原生 MIP',options:{mode:'native'}}]
  if($('labMode').value==='tree')return Object.entries(strategyLabels).map(([strategy,name])=>({name,options:{strategy}}))
  if($('labMode').value==='engines')return [...$('engine').options].map(o=>({name:o.text,options:{mode:'native',engine:o.value}}))
- return [{name:b.mode==='cuts'?'COPT · 割平面':b.mode==='teach'?strategyLabels[b.strategy]:$('engine').selectedOptions[0].text,options:{}}]
+ return [{name:b.mode==='cuts'?'HiGHS · 割平面':b.mode==='teach'?strategyLabels[b.strategy]:$('engine').selectedOptions[0].text,options:{}}]
 }
 function labPlan(){
  const total=variants().length*(+$('repeats').value+ +$('warmups').value)

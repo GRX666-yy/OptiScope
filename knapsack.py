@@ -18,9 +18,6 @@ def solve(d, engine):
     if engine == 'highs':
         from registry import run
         output = run('highs', model)
-    elif engine == 'copt':
-        from linear import solve_linear
-        output = solve_linear(model)
     else:
         raise ValueError('请选择可用的背包求解器')
     for field in ('geom','slice_model','matrix_summary'):

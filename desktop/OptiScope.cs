@@ -13,7 +13,7 @@ using Microsoft.Web.WebView2.WinForms;
 
 [assembly: System.Reflection.AssemblyTitle("OptiScope")]
 [assembly: System.Reflection.AssemblyProduct("OptiScope")]
-[assembly: System.Reflection.AssemblyVersion("1.3.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.4.0.0")]
 
 sealed class OptiScope : Form {
     // The kernel closes the job handle even if the UI crashes. This terminates

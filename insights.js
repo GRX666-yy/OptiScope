@@ -24,7 +24,7 @@ function methodPanel(e){
   name=e.cut_count?'割 C'+e.cut_count:cut?'首条割预览':'初始松弛'
   formula=cut?expression(cut.a,r.names)+' ≤ '+f(cut.rhs):r.cut_reason
   items=cut?[[cut.family,cut.source],['加入前 LP',f(cut.before)],['加入后 LP',f(cut.after)],['违反量',f(cut.violation)]]:[['LP 界',f(e.b)],['已加割','0']]
-  hint=index===r.events.length-1?r.cut_reason:'每次向松弛模型添加一条有效不等式，再由 COPT 重解。'
+  hint=index===r.events.length-1?r.cut_reason:'每次向松弛模型添加一条有效不等式，再由 HiGHS 重解。'
  }else if(r.kind==='stock'){
   name=e.iteration?'第 '+e.iteration+' 轮':'整数方案'
   formula=e.pattern?(e.added?'新增列 P'+(e.columns+1):'候选列')+' = ('+e.pattern.join(', ')+')':r.meta.reason

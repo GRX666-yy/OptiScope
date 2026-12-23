@@ -1,13 +1,9 @@
-"""COPT formulations with the same event vectors as the OR-Tools templates."""
+"""HiGHS formulations with the same event vectors as the OR-Tools templates."""
 from collections import defaultdict
 from itertools import combinations
 from time import perf_counter
 import math
-from linear import cp, C, model, finite, STATUS
-from limits import milliseconds
-from progress import EventLog
-
-Q=cp.quicksum
+from linear import model, run_model, V, Q, MIN, MAX
 
 
 def network(m,d):
@@ -19,7 +15,7 @@ def network(m,d):
     incoming=defaultdict(list)
     flow=[]
     for u,v,c,*_ in arcs:
-        x=m.addVar(ub=c,vtype=C.INTEGER)
+        x=m.addVariable(ub=c,type=V.kInteger)
         flow.append(x)
         out[u].append(x)
         incoming[v].append(x)
@@ -27,13 +23,13 @@ def network(m,d):
         s,t=d['source'],d['sink']
         if s==t or min(s,t)<0 or max(s,t)>=n:
             raise ValueError('请检查源点和汇点')
-        value=m.addVar(lb=0)
+        value=m.addVariable(lb=0)
         balances=[value if i==s else -value if i==t else 0 for i in range(n)]
-        m.setObjective(value,C.MAXIMIZE)
+        m.setObjective(value,MAX)
     else:
         supply=d['supplies']
         balances=supply+[0]*max(0,n-len(supply))
-        m.setObjective(Q(x*a[3] for x,a in zip(flow,arcs)),C.MINIMIZE)
+        m.setObjective(Q(x*a[3] for x,a in zip(flow,arcs)),MIN)
     for i,rhs in enumerate(balances):
         m.addConstr(Q(out[i])-Q(incoming[i])==rhs)
     return flow,[f'{u} → {v}' for u,v,*_ in arcs],d,'flow'
@@ -43,7 +39,7 @@ def discrete(m,d):
     k=d['type']
     meta={'view':k}
     def binary():
-        return m.addVar(vtype=C.BINARY)
+        return m.addVariable(ub=1,type=V.kInteger)
     if k=='assignment':
         costs=d['costs']
         n=len(costs)
@@ -55,7 +51,7 @@ def discrete(m,d):
             m.addConstr(Q(row)<=1)
         for col in zip(*a):
             m.addConstr(Q(col)==1)
-        m.setObjective(Q(x*c for row,values in zip(a,costs) for x,c in zip(row,values)),C.MINIMIZE)
+        m.setObjective(Q(x*c for row,values in zip(a,costs) for x,c in zip(row,values)),MIN)
         meta['costs']=costs
         vs=sum(a,[])
         names=[f'{i+1} → {j+1}' for i in range(n) for j in range(p)]
@@ -74,7 +70,7 @@ def discrete(m,d):
             m.addConstr(Q(x*v for x,v in zip(col,w))<=d['capacity']*used[j])
             if j:
                 m.addConstr(used[j-1]>=used[j])
-        m.setObjective(Q(used),C.MINIMIZE)
+        m.setObjective(Q(used),MIN)
         vs=used+sum(a,[])
         names=[f'箱 {j+1}' for j in range(n)]+[f'{i+1} → {j+1}' for i in range(n) for j in range(n)]
         meta.update(weights=w,capacity=d['capacity'])
@@ -87,7 +83,7 @@ def discrete(m,d):
         diagonals=defaultdict(list)
         for i,row in enumerate(board):
             m.addConstr(Q(row)==1)
-            col=m.addVar(ub=n-1,vtype=C.INTEGER)
+            col=m.addVariable(ub=n-1,type=V.kInteger)
             m.addConstr(col==Q(j*x for j,x in enumerate(row)))
             vs.append(col)
             for j,x in enumerate(row):
@@ -105,13 +101,13 @@ def discrete(m,d):
         tasks=[]
         vs=[]
         names=[]
-        end=m.addVar(ub=horizon,vtype=C.INTEGER)
+        end=m.addVariable(ub=horizon,type=V.kInteger)
         for i,job in enumerate(d['jobs']):
             prev=0
             for j,(machine,t) in enumerate(job):
                 if t<=0 or type(t)!=int:
                     raise ValueError('工时须为正整数')
-                x=m.addVar(ub=horizon-t,vtype=C.INTEGER)
+                x=m.addVariable(ub=horizon-t,type=V.kInteger)
                 m.addConstr(x>=prev)
                 prev=x+t
                 jobs[machine].append((x,t))
@@ -124,12 +120,12 @@ def discrete(m,d):
                 first=binary()
                 m.addConstr(x+p<=y+horizon*(1-first))
                 m.addConstr(y+q<=x+horizon*first)
-        m.setObjective(end,C.MINIMIZE)
+        m.setObjective(end,MIN)
         vs.append(end)
         names.append('makespan')
         meta['tasks']=tasks
     else:
-        raise ValueError('未支持的 COPT 模板')
+        raise ValueError('未支持的 HiGHS 模板')
     return vs,names,meta,'cp'
 
 
@@ -140,7 +136,7 @@ def routing(m,d):
     k=d.get('vehicles',1)
     h=d.get('depot',0)
     if not 2<=n<=500 or not 1<=k<=100 or not 0<=h<n or k*n*(n-1)>60000:
-        raise ValueError('COPT 路径模板最多 60000 个车辆弧变量，请减少车辆或节点数。')
+        raise ValueError('HiGHS 路径模板最多 60000 个车辆弧变量，请减少车辆或节点数。')
     if points and (len(points)!=n or any(len(p)!=2 for p in points)):
         raise ValueError('节点坐标须为二维')
     if distance is None:
@@ -162,8 +158,8 @@ def routing(m,d):
         for i in vertices:
             for j in vertices:
                 if i!=j:
-                    edges[v,i,j]=m.addVar(vtype=C.BINARY)
-        order={i:m.addVar(lb=1,ub=n-1) for i in clients}
+                    edges[v,i,j]=m.addVariable(ub=1,type=V.kInteger)
+        order={i:m.addVariable(lb=1,ub=n-1) for i in clients}
         outgoing={i:Q(edges[v,i,j] for j in vertices if i!=j) for i in vertices}
         for i in vertices:
             m.addConstr(outgoing[i]==Q(edges[v,j,i] for j in vertices if j!=i))
@@ -177,8 +173,8 @@ def routing(m,d):
         if demand is not None:
             m.addConstr(Q(outgoing[i]*demand[i] for i in clients)<=caps[v])
         if windows is not None:
-            times={i:m.addVar(lb=a,ub=b) for i,(a,b) in enumerate(windows)}
-            end=m.addVar(lb=windows[h][0],ub=windows[h][1])
+            times={i:m.addVariable(lb=a,ub=b) for i,(a,b) in enumerate(windows)}
+            end=m.addVariable(lb=windows[h][0],ub=windows[h][1])
             for i in vertices:
                 for j in vertices:
                     if i==j:
@@ -188,7 +184,7 @@ def routing(m,d):
                     m.addConstr(times[i]+distance[i][j]<=arrival+big*(1-edges[v,i,j]))
     for i in clients:
         m.addConstr(Q(visits[i])==1)
-    m.setObjective(Q(distance[i][j]*x for (v,i,j),x in edges.items()),C.MINIMIZE)
+    m.setObjective(Q(distance[i][j]*x for (v,i,j),x in edges.items()),MIN)
     def decode(raw):
         next_node={(v,i):j for (v,i,j),x in zip(edges,raw) if x>.5}
         routes=[]
@@ -206,8 +202,8 @@ def routing(m,d):
 
 
 def solve(d):
-    env=cp.Envr()
-    m=model(env)
+
+    m=model()
     k=d['type']
     if k=='routing':
         vs,names,meta,kind,decode=routing(m,d)
@@ -215,28 +211,7 @@ def solve(d):
         vs,names,meta,kind=(network if k in ('mincost','maxflow') else discrete)(m,d)
         def decode(raw):
             return dict(x=[round(x) for x in raw])
-    events=EventLog()
-    m.setParam(C.Param.TimeLimit,milliseconds(d.get('budget_ms',15000))/1000)
-    feasibility=k=='queens'
-    start=perf_counter()
-    class Incumbent(cp.CallbackBase):
-        def callback(self):
-            if len(events)>=min(80,200000//max(len(vs),1)) or not self.getInfo(C.CBInfo.HasIncumbent):
-                return
-            rec=decode(self.getIncumbent(self.vs))
-            events.append(dict(tag='新可行解',v=None if feasibility else self.getInfo(C.CBInfo.BestObj),
-                          b=None if feasibility else finite(self.getInfo(C.CBInfo.BestBnd)),
-                          t=perf_counter()-start,**rec))
-    observer=Incumbent()
-    observer.vs=vs
-    m.setCallback(observer,C.CBCONTEXT_INCUMBENT)
-    m.solve()
-    status=STATUS.get(m.status,'状态 '+str(m.status))
-    if feasibility and m.hassol:
-        status='可行'
-    last=decode([x.x for x in vs]) if m.hassol else dict(x=[])
-    events.append(dict(tag=status,t=perf_counter()-start,
-                       v=m.objval if m.hassol and not feasibility else None,
-                       b=None if feasibility else finite(m.bestbnd),**last))
-    return dict(engine='COPT · '+('可行性' if feasibility else 'MILP'),status=status,
-                names=names,meta=meta,kind=kind,events=events,nodes=m.nodecnt)
+    out=run_model(m,vs,d,decode,feasibility=k=='queens')
+    out.update(engine='HiGHS · '+('可行性' if k=='queens' else 'MILP'),
+               names=names,meta=meta,kind=kind)
+    return out

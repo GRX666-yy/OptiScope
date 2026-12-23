@@ -1,156 +1,145 @@
-"""Linear adapters, COPT instrumentation and a separate teaching B&B."""
-from limits import milliseconds
-from progress import EventLog
+"""Linear optimization, LP import and improving-solution callbacks via HiGHS."""
 from time import perf_counter
-import coptpy as cp
+import math
+import highspy as hs
+from limits import milliseconds
+from progress import EventLog, linear_view
 
-C = cp.COPT
-INF = C.INFINITY
-STATUS = {1:'最优', 2:'不可行', 3:'无界', 4:'不可行或无界', 6:'节点限制', 8:'时间限制', 10:'已中断'}
+S = hs.HighsModelStatus
+V = hs.HighsVarType
+MIN, MAX = hs.ObjSense.kMinimize, hs.ObjSense.kMaximize
+Q = hs.Highs.qsum
+STATUS = {S.kOptimal:'最优', S.kInfeasible:'不可行', S.kUnbounded:'无界',
+          S.kUnboundedOrInfeasible:'不可行或无界', S.kTimeLimit:'时间限制',
+          S.kIterationLimit:'迭代限制', S.kInterrupt:'已中断', S.kSolutionLimit:'解数量限制'}
 
 
-def finite(n):
-    return n if n is not None and abs(n) < INF else None
+def finite(x):
+    return float(x) if x is not None and math.isfinite(x) else None
 
 
-def model(env):
-    m = env.createModel()
-    m.setParam(C.Param.Logging,0)
+def feasible(m):
+    return m.getInfo().primal_solution_status == int(hs.SolutionStatus.kSolutionStatusFeasible)
+
+
+def model():
+    m = hs.Highs()
+    m.silent()
+    m.setOptionValue('mip_rel_gap', 0.)
+    m.setOptionValue('mip_abs_gap', 0.)
+    m.setOptionValue('threads', 1)
     return m
 
 
-def build(env,d,relax=False):
-    m=model(env)
-    vs=[]
-    for i,(name,t,l,h) in enumerate(d['variables']):
-        if t not in ('I','B','C'):
-            raise ValueError('变量类型应为 C、I 或 B')
-        l,h=(-INF if l is None else l),(INF if h is None else h)
-        if t=='B':
-            l,h=max(0,l),min(1,h)
-        if l>h:
-            raise ValueError('变量下界大于上界')
-        vs.append(m.addVar(lb=l,ub=h,vtype='C' if relax else t,name='v'+str(i)))
-    def expr(a):
-        if isinstance(a,list):
-            if len(a)!=len(vs):
-                raise ValueError('系数数量与变量数量不一致')
-            return cp.quicksum(float(b)*x for b,x in zip(a,vs) if b)
-        if any(not 0<=int(j)<len(vs) for j in a):
-            raise ValueError('变量下标越界')
-        return cp.quicksum(float(b)*vs[int(j)] for j,b in a.items())
-    m.setObjective(expr(d['objective'])+d.get('offset',0),{'max':C.MAXIMIZE,'min':C.MINIMIZE}[d['sense']])
-    for a,op,r in d['constraints']:
+def build(d,relax=False):
+    m = model()
+    vs = []
+    for i,(_,kind,lo,hi) in enumerate(d['variables']):
+        lo = -math.inf if lo is None else lo
+        hi = math.inf if hi is None else hi
+        if kind == 'B':
+            lo,hi=max(0,lo),min(1,hi)
+        if lo>hi or kind not in ('I','B','C'):
+            raise ValueError('请检查变量类型与上下界')
+        t = V.kContinuous if relax or kind=='C' else V.kInteger
+        vs.append(m.addVariable(lb=lo,ub=hi,type=t))
+    def expr(row):
+        if isinstance(row,list):
+            if len(row)!=len(vs):
+                raise ValueError('系数数量不匹配')
+            terms=enumerate(row)
+        else:
+            if any(not 0<=int(j)<len(vs) for j in row):
+                raise ValueError('变量下标越界')
+            terms=row.items()
+        return Q(float(v)*vs[int(j)] for j,v in terms if v)
+    m.setObjective(expr(d['objective'])+d.get('offset',0),{'max':MAX,'min':MIN}[d['sense']])
+    for a,op,b in d['constraints']:
         e=expr(a)
-        m.addConstr({'<=':e<=r,'>=':e>=r,'=':e==r}[op])
+        if op=='<=':
+            m.addConstr(e<=b)
+        elif op=='>=':
+            m.addConstr(e>=b)
+        elif op=='=':
+            m.addConstr(e==b)
+        else:
+            raise ValueError('约束符号须为 <=、>= 或 =')
     return m,vs
 
 
-def extract(m):
-    if any([m.hasqobj,m.hasnlobj,m.qconstrs,m.nlconstrs,m.indicators,m.soss,m.cones,
-            m.affinecones,m.expcones,m.psdcols,m.multiobjs>1,len(m.getGenConstrs())]):
-        raise ValueError('仅支持线性 LP / MPS，含特殊约束的模型请使用原生接口。')
-    vs=list(m.getVars())
-    a=m.getA().tocsr()
+def read_lp(filename):
+    m=model()
+    if m.readModel(str(filename)) != hs.HighsStatus.kOk or m.getHessianNumNz() or m.getNumLinearObjectives():
+        raise ValueError('仅支持单目标线性 LP，请检查文件或改用 MPS。')
+    lp=m.getLp()
+    variables=[]
+    if not 1<=lp.num_col_<=100000:
+        raise ValueError('变量数须在 1 到 100000 之间')
+    for j in range(lp.num_col_):
+        kind=lp.integrality_[j] if lp.integrality_ else V.kContinuous
+        if kind not in (V.kContinuous,V.kInteger):
+            raise ValueError('不支持半连续或半整数变量')
+        lo,hi=finite(lp.col_lower_[j]),finite(lp.col_upper_[j])
+        t='C' if kind==V.kContinuous else 'B' if (lo,hi)==(0,1) else 'I'
+        variables.append([lp.col_names_[j] if lp.col_names_ else 'x'+str(j),t,lo,hi])
+    m.ensureRowwise()
     rows=[]
-    for i,r in enumerate(m.getConstrs()):
-        sub=a.getrow(i)
-        co=dict(zip(sub.indices.tolist(),sub.data.tolist()))
-        if r.lb==r.ub:
-            rows.append([co,'=',r.lb])
+    for i,(lo,hi) in enumerate(zip(lp.row_lower_,lp.row_upper_)):
+        status,indices,values=m.getRowEntries(i)
+        if status!=hs.HighsStatus.kOk:
+            raise ValueError('约束读取失败')
+        row=dict(zip(map(int,indices),map(float,values)))
+        if lo==hi:
+            rows.append([row,'=',lo])
         else:
-            if finite(r.lb) is not None:
-                rows.append([co,'>=',r.lb])
-            if finite(r.ub) is not None:
-                rows.append([co,'<=',r.ub])
-    return dict(type='linear',variables=[[v.name,v.vtype,finite(v.lb),finite(v.ub)] for v in vs],
-                sense='max' if m.objsense==C.MAXIMIZE else 'min',objective=[v.obj for v in vs],
-                offset=m.objconst,constraints=rows)
+            if math.isfinite(lo): rows.append([row,'>=',lo])
+            if math.isfinite(hi): rows.append([row,'<=',hi])
+    return dict(type='linear',sense='max' if lp.sense_==MAX else 'min',variables=variables,
+                constraints=rows,objective=list(map(float,lp.col_cost_)),offset=lp.offset_)
 
 
-class Watch(cp.CallbackBase):
-    def __init__(self,vs,start):
-        super().__init__()
-        self.vs=vs
-        self.start=start
-        self.events=EventLog()
-        self.count=0
-        self.last=None
-
-    def callback(self):
-        self.count+=1
-        inc=self.where()==C.CBCONTEXT_INCUMBENT
-        b=finite(self.getInfo(C.CBInfo.BestBnd))
-        relax=self.where()==C.CBCONTEXT_MIPRELAX
-        if len(self.events)>=250 or (not inc and not relax and self.last==b):
+def run_model(m,vs,d,decode,feasibility=False,mip=True):
+    events=EventLog()
+    m.setOptionValue('time_limit',milliseconds(d.get('budget_ms',15000))/1000)
+    ids=[int(v) for v in vs]
+    start=perf_counter()
+    def incumbent(e):
+        if len(events)>=min(80,200000//max(len(ids),1)):
             return
-        if relax and len(self.events)>45:
-            return
-        self.last=b
-        has=self.getInfo(C.CBInfo.HasIncumbent)
-        x=self.getRelaxSol(self.vs) if relax else self.getIncumbent(self.vs) if has else []
-        self.events.append(dict(tag='LP 松弛' if relax else '新可行解' if inc else '节点处理完成',
-                        x=list(x),v=self.getInfo(C.CBInfo.BestObj) if has else None,b=b,
-                        lp=self.getInfo(C.CBInfo.RelaxSolObj) if relax else None,t=perf_counter()-self.start))
+        info=e.data_out
+        events.append(dict(tag='新可行解',t=perf_counter()-start,
+            v=None if feasibility else finite(info.mip_primal_bound),
+            b=None if feasibility else finite(info.mip_dual_bound),
+            **decode([float(info.mip_solution[i]) for i in ids])))
+    if mip:
+        m.cbMipImprovingSolution.subscribe(incumbent)
+    m.run()
+    good=feasible(m) and m.getModelStatus() not in (S.kUnbounded,S.kUnboundedOrInfeasible)
+    status='可行' if feasibility and good else STATUS.get(m.getModelStatus(),'未确定')
+    value=m.getObjectiveValue() if good and not feasibility else None
+    bound=finite(m.getInfo().mip_dual_bound) if mip and not feasibility else None
+    if status=='最优':
+        bound=value
+    last=decode([m.val(v) for v in vs]) if good else dict(x=[])
+    events.append(dict(tag=status,t=perf_counter()-start,v=value,b=bound,**last))
+    return dict(status=status,events=events,nodes=m.getInfo().mip_node_count if mip else None,
+                callbacks=len(events)-1)
 
 
-def teach(env,d,axis,names,options=None):
-    from teaching import search
-    def relax(path,deadline):
-        m,vs=build(env,d,True)
-        for j,op,h in path:
-            m.addConstr(vs[j]<=h if op=='<=' else vs[j]>=h)
-        remaining=deadline-perf_counter()
-        if remaining<=0:
-            return None
-        m.setParam(C.Param.TimeLimit,remaining)
-        m.solve()
-        if m.status==8:
-            return None
-        if m.status==C.INFEASIBLE:
-            return None,[]
-        if m.status!=C.OPTIMAL:
-            raise ValueError('松弛问题无法得到有限最优解，请使用原生模式确认状态。')
-        return m.objval,[v.x for v in vs]
-    return search(d,axis,names,options,relax,'COPT')
-
-
-def solve_linear(d,mode='native',axis=-1,filename=None,budget_ms=15000,options=None):
-    env=cp.Envr()
-    if filename:
-        m=model(env)
-        m.read(str(filename))
-        d=dict(extract(m),budget_ms=budget_ms)
-        vs=list(m.getVars())
-    else:
-        m,vs=build(env,d)
-    if not vs:
-        raise ValueError('未读到变量，请核对文件格式。')
-    names=[n or 'x'+str(i) for i,(n,*_) in enumerate(d['variables'])]
-    if len(vs)>100000:
-        raise ValueError('当前回放最多支持 100000 个变量')
+def solve_linear(d,mode='native',axis=-1,options=None):
+    names=[name or 'x'+str(i) for i,(name,*_) in enumerate(d['variables'])]
+    if not 1<=len(names)<=100000:
+        raise ValueError('变量数须在 1 到 100000 之间')
     if mode=='cuts':
         from methods import cutting_planes
-        return cutting_planes(env,d,names,options or {})
+        return cutting_planes(d,names,options or {})
     if mode=='teach':
-        out=teach(env,d,axis,names,options)
-    else:
-        mip=bool(m.ismip)
-        m.setParam(C.Param.TimeLimit,milliseconds(d.get('budget_ms',budget_ms))/1000)
-        if d.get('single_thread'):
-            m.setParam(C.Param.Threads,1)
-        start=perf_counter()
-        trace=Watch(vs[:500],start)
-        if mip:
-            m.setCallback(trace,C.CBCONTEXT_INCUMBENT|C.CBCONTEXT_MIPNODE|C.CBCONTEXT_MIPRELAX)
-        m.solve()
-        status=STATUS.get(m.status,'状态 '+str(m.status))
-        val=m.objval if m.hassol else None
-        b=finite(m.bestbnd) if mip else val if m.status==1 else None
-        trace.events.append(dict(tag=status,v=val,b=b,x=[v.x for v in vs] if m.hassol else [],t=perf_counter()-start))
-        out=dict(engine='COPT · '+('MILP' if mip else 'LP'),status=status,events=trace.events,
-                 nodes=m.nodecnt if mip else None,callbacks=trace.count)
-    out.update(kind='linear',names=names,sense=d['sense'],rows=len(d['constraints']))
-    from progress import linear_view
+        from highs_adapter import teach
+        return teach(d,axis,options or {})
+    m,vs=build(d)
+    mip=any(t!='C' for _,t,*_ in d['variables'])
+    out=run_model(m,vs,d,lambda values:dict(x=values),mip=mip)
+    out.update(kind='linear',names=names,sense=d['sense'],rows=len(d['constraints']),
+               engine='HiGHS · '+('MILP' if mip else 'LP'))
     linear_view(out,d)
     return out

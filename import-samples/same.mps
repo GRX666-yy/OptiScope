@@ -1,10 +1,10 @@
-NAME          COPTPROB
+NAME          SAMPLE
 OBJSENSE
     MAX
 ROWS
  N  __OBJ___
- L  R0      
- L  R1      
+ L  R0
+ L  R1
 COLUMNS
     MARKER    'MARKER'                 'INTORG'
     x         __OBJ___  3

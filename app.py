@@ -31,7 +31,7 @@ def runtime_info():
             return None
     return dict(desktop='--desktop' in sys.argv,portable=Path(sys.executable).parent==ROOT.parent/'runtime',
                 python=platform.python_version(),cpu=os.cpu_count(),
-                copt=version('coptpy') if importlib.util.find_spec('coptpy') else None,
+                highs=version('highspy'),
                 scipy=version('scipy'),ortools=version('ortools'))
 
 
@@ -110,7 +110,12 @@ def _solve(req):
     options={k:req[k] for k in ('node_limit','strategy','cut_limit') if k in req}
     axis=int(req.get('axis',-1))
     key=req.get('engine','auto')
+    if key not in ('auto','highs','sat') and key not in registry.catalog():
+        raise ValueError('未启用该求解器')
     def plugin(model):
+        if key=='highs' and mode=='cuts':
+            from linear import solve_linear
+            return solve_linear(model,mode,axis,options)
         if key=='highs' and mode=='teach' and model['type']=='linear':
             from highs_adapter import teach
             return teach(model,axis,options)
@@ -133,17 +138,12 @@ def _solve(req):
             from linear import solve_linear
             return solve_linear(d,mode,axis,options=options)
         if fmt=='lp':
-            from linear import solve_linear
+            from linear import read_lp,solve_linear
             with tempfile.TemporaryDirectory() as tmp,contextlib.chdir(tmp):
-                path=Path('input.'+fmt)
+                path=Path('input.lp')
                 path.write_bytes(raw)
-                if key!='auto':
-                    from linear import extract,model,cp
-                    env=cp.Envr()
-                    m=model(env)
-                    m.read(str(path))
-                    return plugin(dict(extract(m),budget_ms=budget))
-                return solve_linear(None,mode,axis,path,budget,options)
+                d=dict(read_lp(path),budget_ms=budget)
+            return plugin(d) if key!='auto' else solve_linear(d,mode,axis,options)
         from adapters import import_proto,solve_cp
         d=import_proto(raw,fmt,req['text'])
         if fmt=='cp':
@@ -156,13 +156,13 @@ def _solve(req):
     if d['type']=='stock' and key=='auto':
         from methods import cutting_stock
         return cutting_stock(d)
-    if d['type']=='facility' and key in ('auto','copt'):
+    if d['type']=='facility' and key in ('auto','highs'):
         from methods import facility
-        return facility(d,integrated=key=='copt')
-    if key=='copt' and d['type'] in ('routing','jobshop','assignment','binpack','queens','maxflow','mincost'):
-        from copt_templates import solve as solve_template
+        return facility(d,integrated=key=='highs')
+    if key=='highs' and d['type'] in ('routing','jobshop','assignment','binpack','queens','maxflow','mincost'):
+        from highs_templates import solve as solve_template
         return solve_template(d)
-    if d['type']=='knapsack' and key in ('copt','sat','highs'):
+    if d['type']=='knapsack' and key in ('sat','highs'):
         from knapsack import solve as solve_knapsack
         return solve_knapsack(d,key)
     if key!='auto':

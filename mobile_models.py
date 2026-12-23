@@ -22,23 +22,21 @@ EDITABLE = {
 }
 
 
-def catalog(copt):
+def catalog():
     out = []
     for key, title in TITLES.items():
         d = EXAMPLES[title]
         kind = d["type"]
-        if kind in ("stock", "facility") or d.get("mode") == "cuts":
-            if not copt:
-                continue
-            choices = {"auto": "COPT"}
-            if kind == "facility":
-                choices = {"auto": "COPT · Benders", "copt": "COPT · 整体 MILP"}
+        if kind == 'linear':
+            choices = {'highs': 'HiGHS'}
+        elif kind == 'facility':
+            choices = {'auto': 'HiGHS · Benders', 'highs': 'HiGHS · 整体 MILP'}
+        elif kind == 'stock':
+            choices = {'auto': 'HiGHS · 列生成'}
         else:
-            choices = {"highs": "HiGHS"} if kind == "linear" else {"auto": "OR-Tools"}
-            if kind == "knapsack":
-                choices["highs"] = "HiGHS"
-            if copt:
-                choices["auto" if kind == "linear" else "copt"] = "COPT"
+            choices = {'auto': 'OR-Tools'}
+            if kind == 'knapsack':
+                choices['highs'] = 'HiGHS'
         hint = EDITABLE.get(kind) if "mode" not in d else None
         out.append(dict(id=key, title=title, kind=kind, hint=hint,
                         data={k: v for k, v in d.items() if k != "type"} if hint else None,
@@ -111,6 +109,7 @@ def build_request(body, models):
     require(type(body) is dict and body.keys() <= {"id", "engine", "budget_ms", "data"})
     item = next((m for m in models if m["id"] == body.get("id")), None)
     require(item and any(e["id"] == body.get("engine") for e in item["engines"]), "当前服务不支持此算例或引擎")
+    require(body['engine'] in ('auto','highs'), '在线求解器不在允许列表内')
     ms = body.get("budget_ms")
     require(type(ms) is int and 1 <= ms <= 60_000, "在线版限时为 1 到 60000 整数毫秒")
     model = EXAMPLES[item["title"]]

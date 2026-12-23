@@ -14,14 +14,11 @@ from limits import milliseconds
 from progress import EventLog
 
 PRESETS = {
-    'copt': ('COPT', 'copt_cmd.exe', ['-c', 'read model.lp; set timelimit {seconds}; optimize; write result.sol; exit']),
     'highs': ('HiGHS', 'highs.exe', ['model.lp', '--time_limit', '{seconds}', '--solution_file', 'result.sol']),
-    'gurobi': ('Gurobi', 'gurobi_cl.exe', ['TimeLimit={seconds}', 'ResultFile=result.sol', 'model.lp']),
     'cbc': ('CBC', 'cbc.exe', ['model.lp', '-seconds', '{seconds}', '-solve', '-solution', 'result.sol', '-quit']),
 }
 SDKS = {
     'sdk_highs': ('HiGHS · SciPy','scipy',['linear']),
-    'sdk_copt': ('COPT','coptpy',['linear']),
     'sdk_ortools': ('OR-Tools','ortools',['assignment','jobshop','binpack','knapsack','queens','maxflow','mincost','routing']),
 }
 
@@ -203,6 +200,8 @@ def owned_process(child):
 
 
 def run(profile,d):
+    if profile['kind'] not in (*PRESETS,*SDKS,'adapter','stdio','files'):
+        raise ValueError('不支持的接入方式')
     if d['type'] not in profile['types']:
         raise ValueError('求解器与此问题类型不匹配')
     ms=milliseconds(d.get('budget_ms',15000))

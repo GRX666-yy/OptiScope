@@ -79,7 +79,7 @@ def create_app():
     keys = [s.strip() for s in os.getenv("OPTISCOPE_TOKENS", "").split(",") if s.strip()]
     if not keys or any(len(k) < 24 or not k.isascii() or not k.isprintable() for k in keys):
         raise RuntimeError("请为 OPTISCOPE_TOKENS 设置至少 24 位的随机访问码")
-    models = catalog(os.getenv("OPTISCOPE_ENABLE_COPT") == "1")
+    models = catalog()
     jobs = {}
     lock = threading.RLock()
     recent = [deque() for _ in keys]

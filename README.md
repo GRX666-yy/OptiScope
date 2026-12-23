@@ -69,12 +69,12 @@ py -3.14 -m venv .venv
 
 ## 接入自己的模型与求解器
 
-- **导入模型** 支持 JSON、MPS、OR-Tools MPModelProto、线性 MathOpt 和 CP-SAT。LP 文件读取需要 COPT。[同一模型的五种格式](import-samples/)可以用来核对导入结果，最优目标值均为 13。
+- **导入模型** 支持 JSON、MPS、OR-Tools MPModelProto、线性 MathOpt 和 CP-SAT。LP 文件由 HiGHS 读取。[同一模型的五种格式](import-samples/)可以用来核对导入结果，最优目标值均为 13。
 - **接入求解器** 桌面版的「求解器管理」支持检测本机程序、配置命令行、JSON 文件、标准输入输出或 Python 函数。已有程序可以直接配置字段。[查看接入协议](SOLVERS.md)
-- **启用 COPT** 使用已配置许可的 Python 环境。COPT 提供显式割平面、Benders 分解和列生成等扩展实验。便携版自带 14 个基础算例，启用 COPT 后共 18 个。
+- **科研实验** 18 个算例均可直接运行。HiGHS 支持显式割平面、Benders 分解和列生成。公开版不需要商业求解器或个人许可证。[求解器范围与许可](SOLVER_POLICY.md)
 - **比较实验** 固定算例和种子，设置预热、重复轮数、求解限时和目标阈值。支持导出 SVG、事件 CSV、实验 JSON 和回放文件。
 
-教学树使用工作台指定的分支策略，各节点 LP 由 HiGHS 或 COPT 求解。原生模式只展示求解器实际返回的信息。通用文件缺少业务含义时，可通过变量映射补充机器、任务或网络节点等信息。[支持范围](GUIDE.md#支持范围)
+教学树使用工作台指定的分支策略，各节点 LP 由 HiGHS 求解。原生模式只展示求解器实际返回的信息。通用文件缺少业务含义时，可通过变量映射补充机器、任务或网络节点等信息。[支持范围](GUIDE.md#支持范围)
 
 ## 开发与验证
 
@@ -82,7 +82,7 @@ py -3.14 -m venv .venv
 .\.venv\Scripts\python.exe -B -m unittest test_projection test_solver_hub
 ```
 
-完整测试需要安装 `requirements.txt` 的依赖并配置可用的 COPT 环境，运行 `python -B -m unittest discover`。安装 Node.js、Playwright 和 Edge 后，`node check_views.cjs` 可检查交互界面。便携包构建完成后运行 `node check_views.cjs --portable`。
+完整测试需要安装 `requirements-online.txt` 的依赖，运行 `python -B -m unittest discover`。安装 Node.js、Playwright 和 Edge 后，`node check_views.cjs` 可检查交互界面。便携包构建完成后运行 `node check_views.cjs --portable`。
 
 | 文档 | 内容 |
 | --- | --- |

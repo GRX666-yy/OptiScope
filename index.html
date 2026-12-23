@@ -31,10 +31,10 @@
      <option value="files">自研程序 · JSON 文件</option><option value="stdio">自研程序 · 标准输入输出</option>
      <option value="adapter">Python 函数 · solve</option>
      <option value="sdk_highs">Python 环境 · SciPy / HiGHS</option>
-     <option value="sdk_copt">Python 环境 · COPT</option>
+
      <option value="sdk_ortools">Python 环境 · OR-Tools</option>
-     <option value="copt">COPT 命令行</option><option value="highs">HiGHS 命令行</option>
-     <option value="gurobi">Gurobi 命令行</option><option value="cbc">CBC 命令行</option>
+     <option value="highs">HiGHS 命令行</option>
+     <option value="cbc">CBC 命令行</option>
    </select></label>
   </div>
   <label>求解器程序<span class="bar"><input class="grow" id="hubPath" placeholder="选择本机 .exe 或 .py 文件"><button id="hubPick">浏览…</button></span></label>
@@ -71,7 +71,7 @@
  <label>节点上限<input type="number" id="nodeLimit" min="1" max="5000" step="1" required value="120"></label>
  <small>1–5000 个节点 · 各节点共享限时</small>
 </div>
-<div class="bar" id="cutSettings" hidden><label>割轮数上限<input id="cutLimit" type="number" min="1" max="40" value="12" step="1" required></label><small>逐轮分离有效不等式并重解 LP。没有新割时交给 COPT 求整数解。</small></div>
+<div class="bar" id="cutSettings" hidden><label>割轮数上限<input id="cutLimit" type="number" min="1" max="40" value="12" step="1" required></label><small>逐轮分离有效不等式并重解 LP。没有新割时交给 HiGHS 求整数解。</small></div>
 <div class="bar tools">
 <button id="generate" data-icon="sliders" disabled>参数与规模</button><button id="compare" data-icon="compare" disabled>同题对比</button>
 <button id="experiment" data-icon="delta" disabled>重复实验</button><button id="map" data-icon="map" disabled>变量映射</button><span class="grow"></span>

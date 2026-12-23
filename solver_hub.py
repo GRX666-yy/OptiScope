@@ -30,6 +30,8 @@ def write(data):
 
 
 def present(p):
+    if p.get('kind') not in (*external.PRESETS,*external.SDKS,'files','adapter','stdio'):
+        return False
     return Path(p['path']).is_file() and (not p.get('python') or Path(p['python']).is_file())
 
 
@@ -83,14 +85,14 @@ def profile(obj):
 
 def scan():
     """Inspect names only. No execution or recursive disk-wide scans."""
-    roots=[Path(os.getenv(k,'')) for k in ('COPT_HOME','GUROBI_HOME','HIGHS_HOME','CONDA_PREFIX','SCIP_HOME','VIRTUAL_ENV')]
+    roots=[Path(os.getenv(k,'')) for k in ('HIGHS_HOME','CONDA_PREFIX','VIRTUAL_ENV')]
     roots.extend([Path(sys.prefix),Path(sys.base_prefix),Path.home()/'miniconda3',Path.home()/'anaconda3'])
     for drive in ('C:/','D:/'):
         for base in (Path(drive),Path(drive)/'Program Files'):
             if not base.exists():
                 continue
-            roots.extend([base/'HiGHS',base/'CBC',base/'COPT',base/'SCIPOptSuite'])
-            for pattern in ('COPT/copt*','gurobi*/win64','HiGHS*','SCIPOptSuite*','Python3*'):
+            roots.extend([base/'HiGHS',base/'CBC'])
+            for pattern in ('HiGHS*','Python3*'):
                 roots.extend(base.glob(pattern))
     dirs=[Path(p.strip('"')) for p in os.get_exec_path() if p]
     for root in roots:

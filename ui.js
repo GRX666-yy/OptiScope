@@ -1,9 +1,9 @@
 'use strict'
 let examples,plugins,request,result,index=0,timer=null,serial=0,latency=0
-let runtime={copt:true}
+let runtime={}
 function solverMenu(menu,type,title){
  menu.replaceChildren()
- if((type!=='linear'||runtime.copt)&&(type==='replay'||title!=='自动匹配'))menu.add(new Option(title,'auto'))
+ if((type==='replay'||title!=='自动匹配'))menu.add(new Option(title,'auto'))
  for(const [key,p] of Object.entries(plugins))if(p.types.includes(type))menu.add(new Option(p.name,key))
  for(const [key,name] of alternatives(type))menu.add(new Option(name,key))
 }
@@ -56,7 +56,7 @@ function setup(){
  $('edit').disabled=!request.model
  $('axis').replaceChildren(new Option('最分数变量','-1'))
  request.model?.variables?.slice(0,24).forEach(([n],i)=>$('axis').add(new Option(n,String(i))))
- $('mode').value=linear&&runtime.copt&&request.model?.mode==='cuts'?'cuts':linear&&($('sample').value==='整数规划 · 二维分支'||request.model?.mode==='teach')?'teach':'native'
+ $('mode').value=linear&&request.model?.mode==='cuts'?'cuts':linear&&($('sample').value==='整数规划 · 二维分支'||request.model?.mode==='teach')?'teach':'native'
  $('cutLimit').value=request.model?.cut_limit??12
  $('nodeLimit').value=request.model?.node_limit??120
  $('strategy').value=request.model?.strategy??'bfs'
@@ -66,7 +66,7 @@ function setup(){
  syncTools()
 }
 function modes(){
- $('modeBox').hidden=!(request.model?.type==='linear'||['lp','mps','mp','math'].includes(request.format))||$('engine').value!==(runtime.copt?'auto':'highs')
+ $('modeBox').hidden=!(request.model?.type==='linear'||['lp','mps','mp','math'].includes(request.format))||!['auto','highs'].includes($('engine').value)
  if(['maxflow','mincost'].includes(currentType()))$('budgetBox').hidden=$('engine').value==='auto'
  $('cutSettings').hidden=$('modeBox').hidden||$('mode').value!=='cuts'
  $('teachSettings').hidden=$('modeBox').hidden||$('mode').value!=='teach'
@@ -136,7 +136,7 @@ function loadResult(r){
   r.cuts?'割平面来自显式分离步骤。公式中的 R 是归一化约束，L / U 是变量下界和上界，C 是此前加入的割。':
   r.kind==='stock'?'定价子问题寻找负检验数列。最后以已生成列求整数方案，仅当方案成本匹配全局下界向上取整时标为最优。':
   r.kind==='facility'?'固定费用与运输费用之和最小。候选方案对应当前轮，当前可行值保留历轮最优。':
-  r.teaching?'教学分支由程序指定，节点 LP 由 '+(r.teaching.solver||'COPT')+' 求解。'+strategyLabels[r.teaching.strategy]+'，节点上限 '+r.teaching.node_limit+'。本次已处理 '+r.nodes+' 个节点，剩余 '+r.teaching.open_nodes+' 个。':
+  r.teaching?'教学分支由程序指定，节点 LP 由 '+(r.teaching.solver||'HiGHS')+' 求解。'+strategyLabels[r.teaching.strategy]+'，节点上限 '+r.teaching.node_limit+'。本次已处理 '+r.nodes+' 个节点，剩余 '+r.teaching.open_nodes+' 个。':
   r.kind==='linear'?'原生求解。只显示求解器可观测的记录，可能对中间事件采样。':
   r.kind==='routing'?'仅记录改善路线和最终结果。可行状态不代表已经证明最优。':'原生求解。只有最终记录时，未获得可回放的中间解。'
  $('note').textContent=source+'　时间为求解器或适配器记录，回放按事件逐步推进。'
@@ -395,7 +395,7 @@ $('layer').onchange=drawMain
 matchMedia('(max-width:560px)').onchange=()=>{if(result)drawMain()}
 for(const id of ['mode','engine','axis','budget','nodeLimit','strategy','cutLimit'])$(id).addEventListener('change',()=>$('pending').hidden=false)
 
-const kindLabel={stock:'COPT · 列生成',facility:'COPT · Benders',linear:'COPT',routing:'OR-Tools Routing',maxflow:'OR-Tools Graph',mincost:'OR-Tools Graph',cp:'OR-Tools CP-SAT'}
+const kindLabel={stock:'HiGHS · 列生成',facility:'HiGHS · Benders',linear:'HiGHS',routing:'OR-Tools Routing',maxflow:'OR-Tools Graph',mincost:'OR-Tools Graph',cp:'OR-Tools CP-SAT'}
 const viewLabel={stock:'下料与切割模式',facility:'选址与运输网络',jobshop:'机器甘特图',assignment:'分配成本矩阵',knapsack:'物品位图与资源占用',binpack:'装箱方案',queens:'皇后布局',routing:'车辆路线',maxflow:'网络流量',mincost:'网络流量'}
 const getSolver=type=>kindLabel[type]||(['jobshop','assignment','knapsack','binpack','queens'].includes(type)?kindLabel.cp:'自动匹配')
 function getView(d){
@@ -450,7 +450,7 @@ function browse(){stop();$('query').value='';catalog();$('library').showModal()}
 $('browse').onclick=browse
 $('templates').onclick=()=>{$('manual').close();browse()}
 const guides={
- 'COPT':['导出 LP 或 MPS','在建好模型后运行下面任意一行，选择生成的文件导入。支持单目标线性和混合整数线性模型。','model.write("problem.lp")\nmodel.write("problem.mps")','导入后重新求解。一至三维显示区间或可行域，高维模型支持切片和约束矩阵。要求保留原来那次求解的搜索过程时，请导入事件回放。'],
+ 'HiGHS':['导出 LP 或 MPS','在建好模型后运行下面任意一行，选择生成的文件导入。支持单目标线性和混合整数线性模型。','model.writeModel("problem.lp")\nmodel.writeModel("problem.mps")','导入后重新求解。一至三维显示区间或可行域，高维模型支持切片和约束矩阵。要求保留原来那次求解的搜索过程时，请导入事件回放。'],
  'OR-Tools':['导出 MPSolver、MathOpt 或 CP-SAT 模型','在项目目录中使用 adapters.py。把 model 换成你代码里的模型对象。','from adapters import export_model\npath = export_model(model, "problem")\nprint(path)','按输出后缀自动匹配 .mp.pb、.math.pb 和 .cp.pbtxt。普通 .pb 请手选来源。MathOpt 与 MPSolver 限单目标线性模型。CP-SAT 用原生求解器，默认显示变量视图。'],
  '车辆路径':['保留 RoutingModel 自定义约束','用下面的调用替换现有 SolveWithParameters。points 为可选的二维坐标列表。','from adapters import solve_routing, save_replay\nr = solve_routing(routing, manager, params, points)\nsave_replay(r, "routes.json")','将 routes.json 作为回放导入。若要改需求、容量或时间窗再求解，请下载算例库的 CVRP 或 VRPTW 模板。'],
  '自研求解器':['导入自己的求解记录','输出 UTF-8 JSON。t 表示秒，x 是与 names 同序的向量，v 为最好可行值，b 是全局界。未知值用 null。',JSON.stringify({engine:'自研算法',kind:'generic',status:'可行',names:['x','y'],events:[{tag:'初始解',t:0,x:[1,0],v:1,b:null},{tag:'可行解',t:0.012,x:[1,1],v:2,b:null}]},null,1),'导入后可播放变量变化。要在界面中启动算法，请按项目内 SOLVERS.md 注册 Python 适配器。'],
@@ -467,7 +467,7 @@ for(const key of Object.keys(guides)){
  btn.onclick=()=>guideTab(key)
  $('methods').append(btn)
 }
-function help(){stop();guideTab(runtime.copt?'COPT':'OR-Tools');$('manual').showModal()}
+function help(){stop();guideTab('OR-Tools');$('manual').showModal()}
 $('help').onclick=help
 $('how').onclick=()=>{$('importer').close();help()}
 $('begin').onclick=()=>{$('manual').close();$('load').click()}
@@ -526,7 +526,6 @@ async function inspect(){
  try{
   if(file.size>16*1024**2)throw Error('当前导入上限为 16 MB。')
   if(!fmt)throw Error('请按模型来源选择格式。仅凭 .pb 后缀无法区分三种 OR-Tools 模型。')
-  if(fmt==='lp'&&!runtime.copt)throw Error('读取 LP 文件需要本机 COPT。也可以从建模软件导出 MPS 再导入。')
   let type=fmt==='cp'?'cp':'linear',view=fmt==='cp'?'CP-SAT 变量域':'按变量数显示可行区间、几何可行域、切片或矩阵'
   let info=fmt==='cp'?'专用图需使用含业务信息的 JSON 模板。':'单目标线性模型。实际维度、约束和可行性在求解时检查。'
   let payload={file,format:fmt,text:pasteMode||$('encoding').value==='text'}
@@ -561,7 +560,7 @@ async function inspect(){
    const menu=$('importEngine')
    solverMenu(menu,type,getSolver(type))
    if([...menu.options].some(o=>o.value===previousEngine))menu.value=previousEngine
-   if(menu.options.length>1&&!getSolver(type).includes('COPT')&&getSolver(type)==='自动匹配')menu.remove(0)
+   if(menu.options.length>1&&getSolver(type)==='自动匹配')menu.remove(0)
    $('importEngineBox').hidden=false
    if(hasLimit(type)){
     $('importLimit').hidden=false
@@ -570,7 +569,7 @@ async function inspect(){
    }
   }
   const renderPreview=()=>{
-   const isHi=$('importEngine').value==='highs'&&type!=='replay'
+   const isHi=$('importEngine').value==='highs'&&type==='linear'
    const title=isHi?view.split(' · 可选分支树')[0]:view
    preview.innerHTML='<strong>'+esc(title)+'</strong>'+esc(info)+(isHi?'　HiGHS 原生模式仅返回最终结果。':'')
   }
@@ -622,20 +621,12 @@ $('upload').onclick=async()=>{
 function configureMachine(info,data){
  if(!info?.python)return
  runtime=info
- if(!info.copt){
-  kindLabel.linear='HiGHS · SciPy'
-  $('mode').querySelector('[value=cuts]').remove()
-  $('format').querySelector('[value=lp]').textContent='LP（需 COPT）'
- }
- const allowed=d=>(info.copt||(!['facility','stock'].includes(d.type)&&d.mode!=='cuts'))
- for(const [name,d] of Object.entries(data))if(!allowed(d))delete data[name]
- for(const option of [...$('family').options])if(!allowed({type:option.value}))option.remove()
  $('machine').textContent=info.desktop?'本机求解':'本地运行'
  $('machineSpec').textContent=(info.portable?'便携环境':info.desktop?'本机环境':'本地服务')+' · Python '+info.python+' · '+info.cpu+' 个逻辑处理器'
- const rows=[['OR-Tools','离散优化、路径和网络流',info.ortools],['HiGHS','线性与整数规划',info.scipy?'SciPy '+info.scipy:null],
-  ['COPT','割平面、分解和列生成',info.copt]]
+ const rows=[['OR-Tools','离散优化、路径和网络流',info.ortools],['HiGHS','线性规划、整数规划与分解实验',info.highs],
+  ['SciPy','高维投影与节点松弛',info.scipy]]
  $('machineSolvers').innerHTML=rows.map(([key,n,v])=>'<div class="bar"><b>'+key+'</b><span>'+n+'</span><strong class="'+(v?'':'missing')+'">'+esc(v||'未检测到')+'</strong></div>').join('')
- $('machineTip').textContent=info.copt?'已检测到 COPT 包，许可证由本机求解时验证。':'基础功能无需 COPT。使用有相应授权的 Python 环境可启用 COPT 研究算例。'
+ $('machineTip').textContent='内置求解器在本机运行。自行接入外部程序时，请确认其许可覆盖你的使用场景。'
 }
 $('machine').onclick=()=>$('machineInfo').showModal()
 window.addEventListener('DOMContentLoaded',()=>Promise.all(['/examples.json','/solvers','/runtime'].map(u=>fetch(u).then(res=>res.json()))).then(([data,config,info])=>{

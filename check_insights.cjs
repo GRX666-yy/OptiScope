@@ -72,11 +72,11 @@ const fs=require('node:fs')
   assert.equal(await p.evaluate(()=>result.meta.fixed.length),4)
   for(const i of [4,6,7,8,9,10,11,12,13]){
    await pick(i)
-   await p.selectOption('#engine','copt')
+   await p.selectOption('#engine','highs')
    assert(await p.isVisible('#budgetBox'))
    if(i===12)await p.fill('#budget','2')
    await run()
-   assert(await p.evaluate(()=>result.engine.includes('COPT')&&result.events.at(-1).x.length>0))
+   assert(await p.evaluate(()=>result.engine.includes('HiGHS')&&result.events.at(-1).x.length>0))
    assert(!/NaN|undefined|Infinity/.test(await p.innerHTML('#graph')))
    if(i===9||i===12){
     await p.locator('#graph g[data-info]').last().click()

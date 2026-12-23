@@ -52,14 +52,15 @@ class HubTests(unittest.TestCase):
         self.assertEqual(hub.probe(p)['objective'],265)
         self.assertRaises(ValueError,external.run,p,self.model)
 
-    def test_cli(self):
-        path=shutil.which('copt_cmd.exe')
-        if not path:
-            self.skipTest('COPT command line not available')
-        p=hub.profile(dict(name='COPT',path=path,kind='copt'))
-        self.assertEqual(hub.probe(p)['objective'],20)
-        d=dict(self.model,offset=4)
-        self.assertEqual(external.run(p,d)['events'][-1]['v'],24)
+    def test_retired_profiles(self):
+        for kind in ('copt','sdk_copt','gurobi'):
+            entry=dict(self.p,kind=kind,enabled=True)
+            self.assertRaises(ValueError,hub.profile,entry)
+            hub.write({'local_old':entry})
+            self.assertNotIn('local_old',hub.menu())
+            self.assertRaises(ValueError,hub.invoke,'local_old',self.model)
+            self.assertRaises(ValueError,external.run,entry,self.model)
+            self.assertRaises(ValueError,app.solve,dict(engine=kind,model=self.model))
 
     def test_io_mapping(self):
         # Use the existing SciPy adapter and exercise both transports.

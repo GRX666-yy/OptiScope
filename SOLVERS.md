@@ -14,7 +14,7 @@
 | JSON 文件 | .exe 或 .py | 默认依次传入 input.json、output.json 两个文件名 |
 | 标准输入输出 | .exe 或 .py | 标准输入读取完整 JSON，最后一行打印 JSON 结果 |
 | Python 函数 | .py | 现有 solve(model) 返回结果字典，或下文的 solve(model, emit) |
-| Python 环境 | python.exe | 选该环境已安装的 OR-Tools、SciPy / HiGHS 或 COPT |
+| Python 环境 | python.exe | 选该环境已安装的 OR-Tools、SciPy / HiGHS |
 
 发送的 JSON 是「编辑」里看到的模型，另带整数毫秒 budget_ms。运行目录为临时目录，使用 UTF-8 文件。自定义参数每行一个，不需要手动加引号，支持 {input}、{output}、{ms}、{seconds}。例如原程序的命令为 `solver.exe --model input.json --result output.json`，在参数框分四行填写 `--model`、`{input}`、`--result`、`{output}`。路径和参数只来自本机设置。外部程序没有处理限时时，工作台在额外 8 秒启动与读写宽限后停止它。
 
@@ -62,3 +62,6 @@
 ## 实时观察接口
 
 本机 POST /stream 与 /solve 使用相同的 JSON 请求体。/stream 按行返回 NDJSON，start 表示连接已建立，heartbeat 表示连接存活，event 是从求解器获得的进度，result 包含完整的适配器结果或 error。回调通过 progress.EventLog 或 registry.emit 发布。实时通道上限为 256 个待发样本，超出时略过即时更新，最终回放按原适配器的记录上限提供。使用自研插件时请按接纳顺序传递真实时间和目标值，不要将局部松弛值作为全局界。没有中间解的接口只需输出最终事件。
+
+
+以上外接接口仅在本机使用。请先确认程序可信并具备对应使用权。详见[求解器范围与许可](SOLVER_POLICY.md)。
