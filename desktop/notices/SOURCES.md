@@ -2,7 +2,7 @@
 
 Keep this directory together with the runtime, the licenses included under runtime/packages (including *.dist-info/licenses), the Python license in runtime and the WebView2 notices at the application root.
 
-OptiScope uses the upstream Windows wheels. The embedded Python search path is configured for this directory and package test directories are omitted. Dependency versions are pinned in [desktop/requirements.txt](https://github.com/GRX666-yy/OptiScope/blob/v1.4.0/desktop/requirements.txt).
+OptiScope uses the upstream Windows wheels. The embedded Python search path is configured for this directory and package test directories are omitted. Dependency versions are pinned in [desktop/requirements.txt](https://github.com/GRX666-yy/OptiScope/blob/v1.5.0/desktop/requirements.txt).
 
 * [OR-Tools 9.15](https://github.com/google/or-tools/tree/v9.15), [build dependency versions](https://github.com/google/or-tools/blob/v9.15/cmake/dependencies/CMakeLists.txt) and [upstream patches](https://github.com/google/or-tools/tree/v9.15/cmake/patches). The wheel includes additional libraries, including COIN-OR code. Corresponding code is available from the source trees listed here together with the linked upstream patches.
 * [highspy 1.15.1](https://pypi.org/project/highspy/1.15.1/) includes its own MIT license and THIRD_PARTY_NOTICES.md. The HiGHS text in this directory covers the separate OR-Tools dependency.
@@ -27,3 +27,11 @@ OptiScope uses the upstream Windows wheels. The embedded Python search path is c
 * [Bzip2](https://gitlab.com/bzip2/bzip2) · [license](Bzip2.txt)
 * [Eigen](https://gitlab.com/libeigen/eigen/-/tree/3.4.0) · [license](Eigen.txt)
 * [Boost](https://github.com/boostorg/boost/tree/boost-1.87.0) · [license](Boost.txt)
+
+## Additional source and attribution information
+
+* The source for the COIN-OR components (Cbc, Cgl, Clp, Osi and CoinUtils) is available under EPL-2.0 at the versioned repository links above. The Eigen source is available under MPL-2.0 at the linked Eigen tree. For build-time changes made by OR-Tools, obtain the [corresponding patches](https://github.com/google/or-tools/tree/v9.15/cmake/patches) and [build instructions](https://github.com/google/or-tools/blob/v9.15/cmake/dependencies/CMakeLists.txt) together with those trees. OptiScope has not changed the solver libraries in the wheels. The EPL and MPL notices apply to the covered components.
+* [HiGHS in SciPy](https://github.com/scipy/HiGHS/tree/4f96ee8f40b2d3a46e00d6137d5eb31044680776) · [license](HiGHS-SciPy.txt).
+* [HiGHS 1.15.1 bundled components](https://github.com/ERGO-Code/HiGHS/tree/v1.15.1/extern) · [AMD](HiGHS-amd.txt), [METIS](HiGHS-metis.txt), [pdqsort](HiGHS-pdqsort.txt), [RCM](HiGHS-rcm.txt), [zstr](HiGHS-zstr.txt). The Apache 2.0 text is included in SCIP.txt.
+* [Cython 3.3.2](https://github.com/cython/cython/tree/3.3.2) · [license](Cython.txt). Used to compile the author's Windows extension. The compiler is not packaged.
+* The ALP-AWB3 binary is provided by the author for local use with OptiScope. The third-party licenses in this directory do not apply to the author's own implementation.

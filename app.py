@@ -24,6 +24,8 @@ slots=threading.BoundedSemaphore(2)
 
 
 def runtime_info():
+    from alp_adapter import available
+    from updates import VERSION
     def version(package):
         try:
             return importlib.metadata.version(package)
@@ -31,7 +33,7 @@ def runtime_info():
             return None
     return dict(desktop='--desktop' in sys.argv,portable=Path(sys.executable).parent==ROOT.parent/'runtime',
                 python=platform.python_version(),cpu=os.cpu_count(),
-                highs=version('highspy'),
+                alp=available(),version=VERSION,highs=version('highspy'),
                 scipy=version('scipy'),ortools=version('ortools'))
 
 
@@ -110,6 +112,11 @@ def _solve(req):
     options={k:req[k] for k in ('node_limit','strategy','cut_limit') if k in req}
     axis=int(req.get('axis',-1))
     key=req.get('engine','auto')
+    if key=='alp':
+        if 'file' in req or req.get('model',{}).get('type')!='knapsack':
+            raise ValueError('ALP-AWB3 仅支持 0-1 多维背包')
+        from alp_adapter import solve as solve_alp
+        return solve_alp(req['model'],budget)
     if key not in ('auto','highs','sat') and key not in registry.catalog():
         raise ValueError('未启用该求解器')
     def plugin(model):
@@ -194,11 +201,15 @@ class Server(BaseHTTPRequestHandler):
         self.wfile.write(content)
 
     def do_GET(self):
+        if self.path=='/examples.json':
+            from alp_adapter import demos
+            cases=json.loads((ROOT/'examples.json').read_text('utf8'))
+            return self.send(json.dumps({**cases,**demos()}).encode())
         if self.path=='/runtime':
             return self.send(json.dumps(runtime_info()).encode())
         if self.path=='/solvers':
             return self.send(json.dumps(registry.catalog()).encode())
-        if self.path in ('/hub.js','/hub.css','/model_views.js','/projection.js'):
+        if self.path in ('/updates.js','/hub.js','/hub.css','/model_views.js','/projection.js'):
             return self.send((ROOT/self.path[1:]).read_bytes(),'text/javascript' if self.path.endswith('js') else 'text/css')
         pages={'/insights.js':('insights.js','text/javascript'),'/insights.css':('insights.css','text/css'),
                '/research.js':('research.js','text/javascript'),'/research.css':('research.css','text/css'),
@@ -212,7 +223,7 @@ class Server(BaseHTTPRequestHandler):
 
     def do_POST(self):
         host=f'127.0.0.1:{self.server.server_port}'
-        if (self.path not in ('/solve','/stream','/project') or self.headers.get('Host')!=host or
+        if (self.path not in ('/solve','/stream','/project','/updates') or self.headers.get('Host')!=host or
             self.headers.get('Origin','http://'+host)!='http://'+host or
             self.headers.get_content_type()!='application/json'):
             return self.send(b'{}',code=403)
@@ -234,6 +245,9 @@ class Server(BaseHTTPRequestHandler):
             relay(b'{"start":true}')
         try:
             request=json.loads(payload)
+            if self.path=='/updates':
+                from updates import handle
+                return self.send(json.dumps(handle(request)).encode())
             if self.path=='/project':
                 request={'_project':request,'budget_ms':7000}
             response=execute(request,relay if stream else None)

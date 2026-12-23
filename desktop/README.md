@@ -5,9 +5,9 @@
 | 使用场景 | 双击入口 | 计算环境 |
 | --- | --- | --- |
 | 从源码构建 | [Start-Desktop.cmd](../Start-Desktop.cmd) | 使用项目 .venv |
-| Windows x64 便携版 | 完整解压构建产物后打开 OptiScope.exe | 内置 Python、OR-Tools 和 HiGHS |
+| Windows x64 便携版 | 完整解压构建产物后打开 OptiScope.exe | 内置 Python、OR-Tools、HiGHS 和 ALP-AWB3 |
 
-本机版需要保留当前项目目录结构。分享时只发送便携版 ZIP。两版均不依赖云服务。程序使用 Windows 桌面窗口显示工作台，并在 127.0.0.1 随机端口启动本窗口专用的计算服务。关闭窗口时会中止未完成的任务，退出前请导出需要保留的实验数据。旧版 Start.cmd 可以继续使用。
+本机版需要保留当前项目目录结构。分享时只发送便携版 ZIP。两版均可离线求解，默认联网检查 GitHub 正式版。可在「本机求解」关闭提醒。程序使用 Windows 桌面窗口显示工作台，并在 127.0.0.1 随机端口启动本窗口专用的计算服务。关闭窗口时会中止未完成的任务，退出前请导出需要保留的实验数据。旧版 Start.cmd 可以继续使用。
 
 点击顶栏「本机求解」检查实际使用的环境。首次启动可选「整数规划 · 二维分支」，在教学模式下点击树节点查看松弛解和可行域。此算例最优目标为 20。可在「参数与规模」生成新数据，或使用「导入模型」打开已有模型。
 
@@ -29,7 +29,7 @@
 
 ## 使用范围
 
-便携版支持 18 个算例，包括线性规划、整数规划、分配、背包、装箱、调度、N 皇后、网络流和车辆路径。支持 JSON、LP、MPS、OR-Tools 的 MPModelProto、MathOpt 线性模型和 CP-SAT 文件。HiGHS 原生 MIP 可记录中间事件，教学模式可以逐节点查看分支树。教学树使用工作台定义的搜索顺序，节点 LP 由真实求解器计算。
+便携版支持 20 个算例，包括线性规划、整数规划、分配、背包、装箱、调度、N 皇后、网络流和车辆路径。支持 JSON、LP、MPS、OR-Tools 的 MPModelProto、MathOpt 线性模型和 CP-SAT 文件。HiGHS 原生 MIP 可记录中间事件，教学模式可以逐节点查看分支树。教学树使用工作台定义的搜索顺序，节点 LP 由真实求解器计算。
 
 显式割平面、Benders、列生成和 LP 读取均可直接使用。请保留包内的 [第三方声明](notices/SOURCES.md)。第三方求解器按 [插件约定](../SOLVERS.md) 接入。工作台本身不上传模型，外部程序的网络行为由其各自配置决定。[公开版求解器范围](../SOLVER_POLICY.md)
 
@@ -39,6 +39,7 @@
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install Pillow
+.\.venv\Scripts\python.exe desktop/install_alp.py
 .\.venv\Scripts\python.exe -B desktop/build.py
 .\.venv\Scripts\python.exe -B desktop/check_package.py
 .\.venv\Scripts\python.exe -B -m unittest test_projection test_solver_hub
@@ -47,3 +48,6 @@
 首次构建会下载 Python 嵌入包、WebView2 SDK 和固定版本的 wheel，文件缓存在 .run/desktop。构建程序按文件清单输出 ZIP。打包检查会解压到全新目录，缩减 PATH 并检查 Python 搜索路径，运行基础算例、教学求解与五类文件导入。
 
 从任一 EXE 同级目录运行 `.\OptiScope.exe --self-test` 可以启动窗口自动检查默认算例、分支树、任务分配、车间调度和最大流。测试结束后自动关闭，结果保存在同一目录的 self-test.txt。请在可写目录运行此检查。
+
+
+ALP-AWB3 原生模块随官方 Windows 包提供。安装脚本仅读取公示 SHA-256 匹配的指定模块，已有发布 ZIP 时可在命令后附加压缩包路径。Git 源码及在线服务镜像不包含此二进制模块。

@@ -21,3 +21,4 @@ python-path.txt
 wechat/project.private.config.json
 .vscode/
 .idea/
+*.pyd

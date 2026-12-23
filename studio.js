@@ -2,13 +2,13 @@
 const families={
  stock:'一维下料 · 列生成',
  facility:'设施选址 · Benders 分解',
- knapsack:'多维背包 · CP-SAT',linear:'线性 / 整数规划',
+ knapsack:'多维背包',linear:'线性 / 整数规划',
  assignment:'任务分配',binpack:'一维装箱',jobshop:'车间调度',queens:'N 皇后',
  maxflow:'最大流',mincost:'最小费用流',tsp:'旅行商 TSP',cvrp:'容量车辆路径 CVRP',vrptw:'时间窗路径 VRPTW'
 }
 function alternatives(type){
  if(type==='facility')return [['highs','HiGHS · 整体 MILP']]
- if(type==='knapsack')return [['highs','HiGHS · SciPy']]
+ if(type==='knapsack')return [...(runtime.alp?[['alp','ALP-AWB3 · 低延迟']]:[]),['highs','HiGHS · SciPy']]
  return ['assignment','binpack','jobshop','queens','maxflow','mincost','routing'].includes(type)?[['highs','HiGHS · MILP']]:[]
 }
 function currentType(){return request.model?.type||(request.file?request.format==='cp'?'cp':'linear':'replay')}

@@ -21,7 +21,7 @@ ASSETS = {
     'python.zip': ('https://www.python.org/ftp/python/3.14.4/python-3.14.4-embed-amd64.zip',
                    'cda80a9b1e75c0f1b4f9872ca1b417f0d19bce32facc811aea9180e70fad5fb9'),
 }
-APP = """app.py limits.py progress.py linear.py teaching.py methods.py highs_templates.py adapters.py
+APP = """app.py updates.py updates.js alp_adapter.py _optialp.pyd limits.py progress.py linear.py teaching.py methods.py highs_templates.py adapters.py
          registry.py knapsack.py highs_adapter.py interop.py index.html ui.js draw.js studio.js
          insights.js research.js model_views.js projection.js projection.py ui.css studio.css insights.css research.css SOLVERS.md SOLVER_POLICY.md
          hub.js hub.css external.py solver_hub.py adapter_host.py""".split()
@@ -101,6 +101,10 @@ def runtime():
 
 def build():
     CACHE.mkdir(parents=True,exist_ok=True)
+    sys.path.insert(0,str(ROOT))
+    from alp_adapter import available
+    if not available():
+        raise RuntimeError('Run python desktop/install_alp.py before packaging the Windows release')
     manifest = [Path(x) for x in launcher()]
     for file in APP:
         dest=Path('app')/file

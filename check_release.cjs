@@ -1,0 +1,66 @@
+const {chromium}=require('playwright')
+const {spawn}=require('node:child_process')
+const {once}=require('node:events')
+const path=require('node:path')
+const assert=require('node:assert/strict')
+;(async()=>{
+ const browser=await chromium.launch({channel:'msedge',headless:true})
+ const p=await browser.newPage({viewport:{width:1366,height:910}})
+ p.setDefaultTimeout(30000)
+ const errors=[]
+ p.on('pageerror',e=>errors.push(e.message))
+ const portable=process.argv.includes('--portable')
+ const cwd=portable?path.resolve('release/OptiScope/app'):process.cwd()
+ const python=portable?path.resolve('release/OptiScope/runtime/python.exe'):path.resolve('.venv/Scripts/python.exe')
+ const child=spawn(python,['-B','app.py','--desktop'],{cwd,windowsHide:true,
+             env:{...process.env,OPTISCOPE_DESKTOP_DATA:path.resolve('.run/release-check')}})
+ try{
+  let latest='1.6.0',enabled=true,dismissed=''
+  await p.route('**/updates',route=>{
+    const obj=route.request().postDataJSON()
+    if(obj.action==='configure')enabled=obj.auto
+    if(obj.action==='dismiss')dismissed=obj.version
+    return route.fulfill({json:{current:'1.5.0',auto:enabled,latest,newer:true,notify:enabled&&dismissed!==latest}})
+  })
+  const [url]=await once(child.stdout,'data')
+  await p.goto(url.toString().trim())
+  await p.waitForSelector('#updateNotice')
+  assert.match(await p.textContent('#releaseLabel'),/1\.6\.0/)
+  assert.equal(await p.getAttribute('#updateNotice a','href'),'https://github.com/GRX666-yy/OptiScope/releases/latest')
+  await p.click('#updateLater')
+  await p.waitForSelector('#updateNotice',{state:'hidden'})
+  await p.click('#machine')
+  await p.uncheck('#updateAuto')
+  await p.waitForFunction(()=>!$('updateAuto').disabled)
+  latest='1.7.0'
+  await p.click('#updateNow')
+  await p.waitForFunction(()=>$('updateState').textContent.includes('1.7.0'))
+  assert(!(await p.isVisible('#updateNotice')))
+  await p.check('#updateAuto')
+  await p.waitForSelector('#updateNotice')
+  await p.click('#machineInfo .close')
+  await p.click('#updateLater')
+  await p.waitForFunction(()=>!$('run').disabled)
+  const names=await p.evaluate(()=>Object.keys(examples).filter(n=>n.includes('ALP-AWB3')))
+  assert.equal(names.length,2)
+  for(const name of names){
+   await p.selectOption('#sample',name)
+   await p.waitForFunction(()=>!$('run').disabled)
+   assert.equal(await p.inputValue('#engine'),'alp')
+   assert.equal(await p.textContent('#error'),'')
+   assert(await p.isVisible('#alpNote'))
+   assert.equal(await p.evaluate(()=>result.engine),'ALP-AWB3')
+   assert.equal(await p.evaluate(()=>result.status),'可行')
+   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
+  }
+  await p.click('#compare')
+  await p.click('#cmpStart')
+  await p.waitForFunction(()=>!$('cmpClose').disabled)
+  const checks=await p.evaluate(()=>comparisons.map(o=>[o.key,o.state,o.result?.engine]))
+  console.log(checks)
+  assert(checks.some(a=>a[0]==='alp'&&a[1]==='可行'))
+  assert(checks.every(a=>a[1]!=='失败'))
+  assert.deepEqual(errors,[])
+  console.log('Release alerts, both demos and comparison OK')
+ }finally{child.kill();await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})

@@ -52,6 +52,7 @@ function setup(){
  const budget=request.budget_ms??request.model?.budget_ms??defaults[type]??15000
  setLimit('budget',budget,budget%60000===0?60000:budget%1000===0?1000:1)
  solverMenu($('engine'),currentType(),currentType()==='replay'?'离线回放':getSolver(type))
+ if(runtime.alp&&type==='knapsack'&&request.model?.preferred_engine==='alp')$('engine').value='alp'
  $('engine').disabled=$('engine').options.length===1
  $('edit').disabled=!request.model
  $('axis').replaceChildren(new Option('最分数变量','-1'))
@@ -66,6 +67,7 @@ function setup(){
  syncTools()
 }
 function modes(){
+ $('alpNote').hidden=currentType()!=='knapsack'||$('engine').value!=='alp'
  $('modeBox').hidden=!(request.model?.type==='linear'||['lp','mps','mp','math'].includes(request.format))||!['auto','highs'].includes($('engine').value)
  if(['maxflow','mincost'].includes(currentType()))$('budgetBox').hidden=$('engine').value==='auto'
  $('cutSettings').hidden=$('modeBox').hidden||$('mode').value!=='cuts'
@@ -559,7 +561,8 @@ async function inspect(){
   if(type!=='replay'){
    const menu=$('importEngine')
    solverMenu(menu,type,getSolver(type))
-   if([...menu.options].some(o=>o.value===previousEngine))menu.value=previousEngine
+   if(runtime.alp&&type==='knapsack'&&payload.model?.preferred_engine==='alp')menu.value='alp'
+   else if([...menu.options].some(o=>o.value===previousEngine))menu.value=previousEngine
    if(menu.options.length>1&&getSolver(type)==='自动匹配')menu.remove(0)
    $('importEngineBox').hidden=false
    if(hasLimit(type)){
@@ -621,10 +624,12 @@ $('upload').onclick=async()=>{
 function configureMachine(info,data){
  if(!info?.python)return
  runtime=info
+ window.startUpdates?.(info)
  $('machine').textContent=info.desktop?'本机求解':'本地运行'
  $('machineSpec').textContent=(info.portable?'便携环境':info.desktop?'本机环境':'本地服务')+' · Python '+info.python+' · '+info.cpu+' 个逻辑处理器'
  const rows=[['OR-Tools','离散优化、路径和网络流',info.ortools],['HiGHS','线性规划、整数规划与分解实验',info.highs],
   ['SciPy','高维投影与节点松弛',info.scipy]]
+ if(info.alp)rows.unshift(['ALP-AWB3','低延迟多维背包','已安装'])
  $('machineSolvers').innerHTML=rows.map(([key,n,v])=>'<div class="bar"><b>'+key+'</b><span>'+n+'</span><strong class="'+(v?'':'missing')+'">'+esc(v||'未检测到')+'</strong></div>').join('')
  $('machineTip').textContent='内置求解器在本机运行。自行接入外部程序时，请确认其许可覆盖你的使用场景。'
 }

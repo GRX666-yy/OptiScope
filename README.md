@@ -21,8 +21,20 @@ A local workbench for visualizing optimization models, solver traces and branch-
 ### Windows 桌面版
 
 1. 在 [Releases](https://github.com/GRX666-yy/OptiScope/releases) 下载 **OptiScope-Windows-x64.zip**。请选这个文件，GitHub 自动生成的 Source code 压缩包只含源码。
-2. 完整解压，双击 **OptiScope.exe**。便携版内置 Python、OR-Tools 和 HiGHS。推荐 Windows 10 或 11 x64，运行环境见[桌面版说明](desktop/README.md)。
+2. 完整解压，双击 **OptiScope.exe**。便携版内置 Python、ALP-AWB3、OR-Tools 和 HiGHS。推荐 Windows 10 或 11 x64，运行环境见[桌面版说明](desktop/README.md)。
 3. 打开 **整数规划 · 二维分支**，选择一个子节点，再点它的父节点。观察绿色可行域如何变化。这个例子的最优目标值是 **20**。
+
+### 体验 ALP-AWB3
+
+ALP-AWB3 为作者自研的用于低延迟多维背包优化求解器。
+
+在「算例库」搜索 **ALP-AWB3**，试试 500 件物品、5 维资源、50 ms 限时，或 1000 件物品、5 维资源、200 ms 限时。点击「参数与规模」生成新模型，用「同题对比」查看 ALP-AWB3、OR-Tools CP-SAT 和 HiGHS 的求解结果。两个示例均为随机生成。限时指算法的求解预算，进程启动、校验和绘图也会占用时间。可行解不代表已证明最优。
+
+![ALP-AWB3 公开合成示例的物品选择与五维资源占用](docs/alp-demo.png)
+
+### 接收新版本提醒
+
+从 v1.5.0 起，工作台在启动时及运行期间每 5 分钟检查一次 GitHub 正式版。点击顶部「本机求解」可手动检查或关闭自动提醒。关闭提示只会跳过这一版。应用退出后可通过 GitHub 仓库的 **Watch → Custom → Releases** 订阅。旧版用户请先手动下载本版。
 
 ### 从源码运行
 
@@ -35,6 +47,8 @@ py -3.14 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r desktop/requirements.txt
 .\.venv\Scripts\python.exe -B app.py --open
 ```
+
+源码可直接运行 18 个基础算例。在 Windows x64 的标准 CPython 3.14 环境中，运行 `.\.venv\Scripts\python.exe desktop/install_alp.py` 可从官方发行包提取并校验 ALP-AWB3 原生模块，重启后可用。已下载 ZIP 时，可将文件路径作为脚本参数供离线安装。
 
 浏览器会打开本地工作台，默认地址为 `http://127.0.0.1:8765/`。再次启动可双击 `Start.cmd`。构建原生窗口和便携包请看[构建与验证](desktop/README.md#构建与验证)。
 
@@ -71,7 +85,7 @@ py -3.14 -m venv .venv
 
 - **导入模型** 支持 JSON、MPS、OR-Tools MPModelProto、线性 MathOpt 和 CP-SAT。LP 文件由 HiGHS 读取。[同一模型的五种格式](import-samples/)可以用来核对导入结果，最优目标值均为 13。
 - **接入求解器** 桌面版的「求解器管理」支持检测本机程序、配置命令行、JSON 文件、标准输入输出或 Python 函数。已有程序可以直接配置字段。[查看接入协议](SOLVERS.md)
-- **科研实验** 18 个算例均可直接运行。HiGHS 支持显式割平面、Benders 分解和列生成。公开版不需要商业求解器或个人许可证。[求解器范围与许可](SOLVER_POLICY.md)
+- **科研实验** Windows 发行包中有 20 个算例。HiGHS 支持显式割平面、Benders 分解和列生成。公开版不需要商业求解器或个人许可证。[求解器范围与许可](SOLVER_POLICY.md)
 - **比较实验** 固定算例和种子，设置预热、重复轮数、求解限时和目标阈值。支持导出 SVG、事件 CSV、实验 JSON 和回放文件。
 
 教学树使用工作台指定的分支策略，各节点 LP 由 HiGHS 求解。原生模式只展示求解器实际返回的信息。通用文件缺少业务含义时，可通过变量映射补充机器、任务或网络节点等信息。[支持范围](GUIDE.md#支持范围)

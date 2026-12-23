@@ -13,7 +13,7 @@ using Microsoft.Web.WebView2.WinForms;
 
 [assembly: System.Reflection.AssemblyTitle("OptiScope")]
 [assembly: System.Reflection.AssemblyProduct("OptiScope")]
-[assembly: System.Reflection.AssemblyVersion("1.4.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.5.0.0")]
 
 sealed class OptiScope : Form {
     // The kernel closes the job handle even if the UI crashes. This terminates
@@ -147,7 +147,14 @@ sealed class OptiScope : Form {
             core.Settings.AreHostObjectsAllowed=false;
             core.Settings.IsPasswordAutosaveEnabled=false;
             core.Settings.IsGeneralAutofillEnabled=false;
-            core.NewWindowRequested += (s,e) => {e.Handled=true;};
+            core.NewWindowRequested += (s,e) => {
+                e.Handled=true;
+                const string releases="https://github.com/GRX666-yy/OptiScope/releases/latest";
+                if(e.IsUserInitiated && e.Uri==releases && core.Source==url) {
+                    try { Process.Start(new ProcessStartInfo(releases){UseShellExecute=true}); }
+                    catch(Exception) { MessageBox.Show(this,releases,"请在浏览器打开"); }
+                }
+            };
             core.NavigationStarting += (s,e) => { if(e.Uri!=url) e.Cancel=true; };
             core.PermissionRequested += (s,e) => {e.State=CoreWebView2PermissionState.Deny;};
             core.DownloadStarting += (s,e) => {
@@ -254,6 +261,10 @@ sealed class OptiScope : Form {
             string value=type=="linear"?"20":type=="assignment"?"265":type=="jobshop"?"12":"21";
             if(!report.Contains("|"+value+"|")) throw new Exception(log);
         }
+        await core.ExecuteScriptAsync("$('sample').value=Object.keys(examples).find(n=>examples[n].preferred_engine==='alp');choose()");
+        string native=await WaitResult(core);
+        if(!native.Contains("ALP-AWB3|可行|"))throw new Exception(native);
+        log+="\r\n"+native;
         File.WriteAllText(Path.Combine(home,"self-test.txt"),"OK "+log);
         result=0;
         Close();

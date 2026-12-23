@@ -31,7 +31,15 @@ def check(folder):
             assert tree['teaching']['solver']=='HiGHS'
             assert abs(tree['events'][-1]['v']-r['events'][-1]['v'])<1e-6
         checked += 1
-    assert checked==18
+    assert checked==18 and info['alp']
+    from alp_adapter import demos
+    assert len(demos())==2
+    for name,d in demos().items():
+        result=json.loads(app.execute(dict(engine='alp',model=d)))
+        assert result['engine']=='ALP-AWB3' and result['status']=='可行', result.keys()
+        last=result['events'][-1]
+        assert sum(v*x for v,x in zip(d['values'],last['x']))==last['v']
+        print(name,'OK',len(result['events']),last['v'])
     model=json.loads((ROOT/'import-samples'/'projection-4.json').read_text('utf8'))
     for axes,expected in [([0,1], .5), ([0,1,2], 1/6)]:
         out=json.loads(app.execute({'_project':{'model':model,'axes':axes}}))

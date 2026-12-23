@@ -122,7 +122,7 @@ class Online(unittest.TestCase):
         self.assertEqual(len(catalog()), 18)
         for item in catalog():
             self.assertTrue({e['id'] for e in item['engines']} <= {'auto','highs'})
-            for key in ('copt','gurobi','sdk_copt','local_other'):
+            for key in ('copt','gurobi','sdk_copt','alp','local_other'):
                 with self.assertRaises(Invalid):
                     build_request(dict(id=item['id'],engine=key,budget_ms=100),catalog())
         for model in catalog():
