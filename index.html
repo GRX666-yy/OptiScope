@@ -10,9 +10,18 @@
 <div class="grow"></div><button class="local" id="machine" title="查看本机求解环境">本地运行</button><button id="load" data-icon="upload" class="tint">导入模型</button><button id="save" data-icon="download" disabled>导出回放</button></div></header>
 <div id="updateNotice" role="status" hidden>
  <strong id="releaseLabel"></strong>
+ <button class="primary" id="upgradeTop" hidden>一键更新并重启</button>
  <a href="https://github.com/GRX666-yy/OptiScope/releases/latest" target="_blank" rel="noopener noreferrer">查看更新 ↗</a>
  <button id="updateLater" title="不再提醒此版本" aria-label="不再提醒此版本">×</button>
 </div>
+<div id="installSuccess" role="status" hidden>更新完成，已恢复工作台。 <button id="savedExperiment" hidden>导出上次实验</button></div>
+<dialog id="installPanel" aria-labelledby="installTitle">
+ <h2 id="installTitle">正在准备更新</h2>
+ <p id="installText" role="status"></p>
+ <progress id="installMeter" max="100" value="0" aria-label="更新进度"></progress>
+ <small>新版启动成功后自动切换。原文件和配置将保留，请勿关闭窗口。</small>
+ <button id="installClose" hidden>返回工作台</button>
+</dialog>
 <dialog id="machineInfo">
  <form method="dialog" class="bar"><h2>本机求解环境</h2><span class="grow"></span><button class="close" aria-label="关闭">×</button></form>
  <p id="machineSpec"></p><div id="machineSolvers"></div>
@@ -21,8 +30,9 @@
  <section class="updatePanel">
   <div class="bar"><b id="versionNumber">OptiScope</b><span class="grow"></span><button type="button" id="updateNow">检查更新</button></div>
   <p><span id="updateState" aria-live="polite"></span> <a id="updateLink" href="https://github.com/GRX666-yy/OptiScope/releases/latest" target="_blank" rel="noopener noreferrer" hidden>查看正式版 ↗</a></p>
+  <button class="primary" id="upgradeHere" hidden>一键更新并重启</button>
   <label class="switch"><input type="checkbox" id="updateAuto">自动提醒新版本</label>
-  <small>启动及运行期间每 5 分钟查询 GitHub。只读取版本信息，不上传模型，不自动安装。</small>
+  <small>启动及运行期间每 5 分钟查询 GitHub。点击更新后下载正式包并重启。模型和配置留在本机。</small>
  </section>
 </dialog>
 <dialog id="hub">

@@ -12,6 +12,9 @@ import platform
 import threading
 import queue
 import time
+if __name__=='__main__':
+    # A configured embedded Python may otherwise search the previous app first.
+    sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from progress import streaming
 import registry
 from limits import request_budget, watchdog
@@ -33,7 +36,7 @@ def runtime_info():
             return None
     return dict(desktop='--desktop' in sys.argv,portable=Path(sys.executable).parent==ROOT.parent/'runtime',
                 python=platform.python_version(),cpu=os.cpu_count(),
-                alp=available(),version=VERSION,highs=version('highspy'),
+                restoring=os.getenv("OPTISCOPE_RESTORING")=="1",alp=available(),version=VERSION,highs=version('highspy'),
                 scipy=version('scipy'),ortools=version('ortools'))
 
 
@@ -204,6 +207,11 @@ class Server(BaseHTTPRequestHandler):
         if self.path=='/examples.json':
             from alp_adapter import demos
             cases=json.loads((ROOT/'examples.json').read_text('utf8'))
+            if registry.ORIGINAL:
+                extra=registry.ORIGINAL/'examples.json'
+                if extra.is_file():
+                    older=json.loads(extra.read_text('utf-8-sig'))
+                    cases.update({k:v for k,v in older.items() if k not in cases})
             return self.send(json.dumps({**cases,**demos()}).encode())
         if self.path=='/runtime':
             return self.send(json.dumps(runtime_info()).encode())

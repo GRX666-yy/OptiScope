@@ -8,6 +8,18 @@ from time import perf_counter
 
 CONFIG=json.loads(Path(__file__).with_name('solvers.json').read_text('utf8'))
 
+# Retain custom module registrations without overwriting newer bundled adapters.
+ORIGINAL = None
+if os.getenv("OPTISCOPE_BASE_APP"):
+    import sys
+    ORIGINAL = Path(os.environ["OPTISCOPE_BASE_APP"])
+    previous = ORIGINAL/'solvers.json'
+    if previous.is_file():
+        for key, value in json.loads(previous.read_text('utf-8-sig')).items():
+            CONFIG.setdefault(key, value)
+    sys.path.append(str(ORIGINAL))
+
+
 def catalog():
     if os.getenv("OPTISCOPE_DESKTOP")=="1":
         import solver_hub

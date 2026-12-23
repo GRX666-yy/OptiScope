@@ -639,5 +639,6 @@ window.addEventListener('DOMContentLoaded',()=>Promise.all(['/examples.json','/s
  examples=data;plugins=config
  if(info.desktop&&window.solverHub)window.solverHub()
  for(const name of Object.keys(data))$('sample').add(new Option(name.replace(/ \/ \d+ ms$/,''),name))
- choose()
+ if(info.restoring)window.chrome.webview.postMessage({action:'resume',id:'resume'})
+ else choose()
 }).catch(e=>message(e.message)))

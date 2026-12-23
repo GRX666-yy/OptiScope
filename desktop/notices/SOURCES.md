@@ -2,7 +2,7 @@
 
 Keep this directory together with the runtime, the licenses included under runtime/packages (including *.dist-info/licenses), the Python license in runtime and the WebView2 notices at the application root.
 
-OptiScope uses the upstream Windows wheels. The embedded Python search path is configured for this directory and package test directories are omitted. Dependency versions are pinned in [desktop/requirements.txt](https://github.com/GRX666-yy/OptiScope/blob/v1.5.0/desktop/requirements.txt).
+OptiScope uses the upstream Windows wheels. The embedded Python search path is configured for this directory and package test directories are omitted. Dependency versions are pinned in [desktop/requirements.txt](https://github.com/GRX666-yy/OptiScope/blob/v1.6.0/desktop/requirements.txt).
 
 * [OR-Tools 9.15](https://github.com/google/or-tools/tree/v9.15), [build dependency versions](https://github.com/google/or-tools/blob/v9.15/cmake/dependencies/CMakeLists.txt) and [upstream patches](https://github.com/google/or-tools/tree/v9.15/cmake/patches). The wheel includes additional libraries, including COIN-OR code. Corresponding code is available from the source trees listed here together with the linked upstream patches.
 * [highspy 1.15.1](https://pypi.org/project/highspy/1.15.1/) includes its own MIT license and THIRD_PARTY_NOTICES.md. The HiGHS text in this directory covers the separate OR-Tools dependency.

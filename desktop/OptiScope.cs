@@ -13,9 +13,9 @@ using Microsoft.Web.WebView2.WinForms;
 
 [assembly: System.Reflection.AssemblyTitle("OptiScope")]
 [assembly: System.Reflection.AssemblyProduct("OptiScope")]
-[assembly: System.Reflection.AssemblyVersion("1.5.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.6.0.0")]
 
-sealed class OptiScope : Form {
+sealed partial class OptiScope : Form {
     // The kernel closes the job handle even if the UI crashes. This terminates
     // only the Python process tree belonging to this window.
     [DllImport("kernel32.dll", SetLastError=true)] static extern IntPtr CreateJobObject(IntPtr a, string n);
@@ -68,6 +68,11 @@ sealed class OptiScope : Form {
     }
 
     void Bind(Process p) {
+        if(job!=IntPtr.Zero) {
+            if(!AssignProcessToJobObject(job,p.Handle))
+                throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+            return;
+        }
         job = CreateJobObject(IntPtr.Zero,null);
         // JOBOBJECT_EXTENDED_LIMIT_INFORMATION x64, BasicLimitInformation.LimitFlags
         var data = new byte[144];
@@ -86,7 +91,9 @@ sealed class OptiScope : Form {
         bool local = File.Exists(workspace);
         var app = local ? Path.GetFullPath(Path.Combine(home,File.ReadAllText(workspace).Trim())) : Path.Combine(home,"app");
         var python = local ? Path.Combine(app,@".venv\Scripts\python.exe") : Path.Combine(home,@"runtime\python.exe");
-        var setting = Path.Combine(home,"python-path.txt");
+        updaterPython=python;
+        appFolder=app;
+        var setting = Path.Combine(Origin,"python-path.txt");
         if (File.Exists(setting)) python = File.ReadAllText(setting).Trim().Trim('"');
         if (!Path.IsPathRooted(python) || !File.Exists(python) || !File.Exists(Path.Combine(app,"app.py")))
             throw new Exception("未找到计算环境。请完整解压程序，并检查 python-path.txt。");
@@ -100,11 +107,19 @@ sealed class OptiScope : Form {
         start.EnvironmentVariables.Remove("PYTHONHOME");
         start.EnvironmentVariables.Remove("PYTHONPATH");
         start.EnvironmentVariables["PYTHONUTF8"]="1";
-        var data = Path.GetFullPath(Path.Combine(home,@"..\..\.local-data"));
+        var data = Path.GetFullPath(Path.Combine(Origin,@"..\..\.local-data"));
         dataFolder = Directory.Exists(data) &&
             File.Exists(Path.Combine(data,@"..\desktop\build.py")) ? data :
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"OptiScope");
         start.EnvironmentVariables["OPTISCOPE_DESKTOP_DATA"]=dataFolder;
+        start.EnvironmentVariables.Remove("OPTISCOPE_BASE_APP");
+        if(Side) {
+            string original=Path.Combine(Origin,"workspace.txt");
+            start.EnvironmentVariables["OPTISCOPE_BASE_APP"]=File.Exists(original)
+                ? Path.GetFullPath(Path.Combine(Origin,File.ReadAllText(original).Trim())) : Path.Combine(Origin,"app");
+        }
+        if(receive!=null)start.EnvironmentVariables["OPTISCOPE_RESTORING"]="1";
+        else start.EnvironmentVariables.Remove("OPTISCOPE_RESTORING");
         server = Process.Start(start);
         Bind(server);
         server.ErrorDataReceived += (s,e) => {
@@ -127,6 +142,7 @@ sealed class OptiScope : Form {
         if(closing)return;
         result=1;
         lock(errors) message += "\r\n"+errors.ToString();
+        if(receive!=null){Close();return;}
         if(test) File.WriteAllText(Path.Combine(home,"self-test.txt"),"FAIL "+message);
         else MessageBox.Show(this,message,"OptiScope",MessageBoxButtons.OK,MessageBoxIcon.Error);
         Close();
@@ -171,7 +187,7 @@ sealed class OptiScope : Form {
                 }));
             };
             core.NavigationCompleted += (s,e) => {
-                if(e.IsSuccess) {splash.Hide();view.Focus();}
+                if(e.IsSuccess) {if(receive==null){splash.Hide();view.Focus();}}
                 else if(e.WebErrorStatus!=CoreWebView2WebErrorStatus.OperationCanceled) Fail("工作台加载失败 "+e.WebErrorStatus);
             };
             core.Navigate(url);
@@ -190,7 +206,12 @@ sealed class OptiScope : Form {
             var req=json.Deserialize<Dictionary<string,object>>(message);
             id=req["id"];
             string action=(string)req["action"];
-            if(managing)throw new Exception("正在处理另一项配置，请稍后再试。");
+            if(action=="upgrade"){
+                await Upgrade(core,(string)req["target"]);
+                return;
+            }
+            if(action=="resume" && receive!=null){await Resume(core);return;}
+            if(upgrading || managing)throw new Exception("正在处理另一项配置，请稍后再试。");
             managing=own=true;
             if(action=="pick") {
                 using(var picker=new OpenFileDialog()){
@@ -271,6 +292,9 @@ sealed class OptiScope : Form {
     }
 
     [STAThread] static int Main(string[] args) {
+        if(RedirectToUpdate(args))return 0;
+        if(Side && args.Length==1 && System.Text.RegularExpressions.Regex.IsMatch(args[0],@"\A--receive=OptiScope-[0-9a-f]{32}\z"))
+            receive=args[0].Substring(10);
         SetProcessDPIAware();
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);

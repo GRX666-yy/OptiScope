@@ -141,3 +141,13 @@ dialog label{margin:12px 0;display:block}
 .updatePanel{margin-top:18px;border-top:1px solid #dae3ef;padding-top:16px}
 .updatePanel small{display:block;line-height:1.6;margin-top:8px}
 .updatePanel p{margin:6px 0 15px}
+
+#updateNotice #upgradeTop{width:auto;height:34px;padding:0 14px;background:#07665e;color:white;font-size:13px;font-weight:600}
+#updateNotice #upgradeTop:hover{background:#064d48}
+#installPanel{width:min(430px,92vw);padding:26px}
+#installPanel h2{margin:0 0 15px}
+#installPanel small{display:block;line-height:1.7;color:#5d7289}
+#installMeter{width:100%;height:12px;accent-color:#087d73;margin-bottom:16px}
+#installClose{margin-top:16px}
+#installSuccess{text-align:center;background:#def7ee;color:#075e57;padding:10px}
+#upgradeHere{margin:4px 14px 8px 0}

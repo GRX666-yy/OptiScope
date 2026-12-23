@@ -13,7 +13,7 @@ class ReleaseChecks(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        context = patch.multiple(updates, PREFS=Path(tmp.name)/'prefs.json', last_attempt=None,
+        context = patch.multiple(updates, VERSION='1.5.0', PREFS=Path(tmp.name)/'prefs.json', last_attempt=None,
                                  latest=None, failed=False)
         context.start()
         self.addCleanup(context.stop)

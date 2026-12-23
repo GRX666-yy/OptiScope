@@ -8,7 +8,7 @@ import time
 import tempfile
 import urllib.request
 
-VERSION = '1.5.0'
+VERSION = '1.6.0'
 URL = 'https://api.github.com/repos/GRX666-yy/OptiScope/releases/latest'
 HOME = Path(os.environ.get('OPTISCOPE_DESKTOP_DATA') or
             Path(os.environ.get('LOCALAPPDATA', Path.home()))/'OptiScope')
@@ -25,7 +25,7 @@ def version(tag):
     return tuple(map(int,tag.removeprefix('v').split('.')))
 
 
-def fetch():
+def release():
     req=urllib.request.Request(URL,headers={'User-Agent':'OptiScope-update-check',
                                           'Accept':'application/vnd.github+json'})
     with urllib.request.urlopen(req,timeout=5) as response:
@@ -36,7 +36,11 @@ def fetch():
         raise ValueError('Not a stable release')
     tag=obj.get('tag_name')
     version(tag)
-    return tag.removeprefix('v')
+    return obj
+
+
+def fetch():
+    return release()['tag_name'].removeprefix('v')
 
 
 def preferences():

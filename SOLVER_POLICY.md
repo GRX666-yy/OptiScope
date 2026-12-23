@@ -1,6 +1,6 @@
 # OptiScope 公开版的求解器范围
 
-Windows v1.5.0 内置 ALP-AWB3、HiGHS 和 OR-Tools。20 个算例在本机即可求解，包括显式割平面、Benders 分解和列生成。使用这些功能无需填写商业许可。GitHub Pages 仅提供静态演示，不接收模型。
+Windows v1.6.0 内置 ALP-AWB3、HiGHS 和 OR-Tools。20 个算例在本机即可求解，包括显式割平面、Benders 分解和列生成。使用这些功能无需填写商业许可。GitHub Pages 仅提供静态演示，不接收模型。
 
 | 使用方式 | 可以调用的组件 |
 | --- | --- |

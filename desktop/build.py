@@ -21,7 +21,7 @@ ASSETS = {
     'python.zip': ('https://www.python.org/ftp/python/3.14.4/python-3.14.4-embed-amd64.zip',
                    'cda80a9b1e75c0f1b4f9872ca1b417f0d19bce32facc811aea9180e70fad5fb9'),
 }
-APP = """app.py updates.py updates.js alp_adapter.py _optialp.pyd limits.py progress.py linear.py teaching.py methods.py highs_templates.py adapters.py
+APP = """app.py upgrade.py updates.py updates.js alp_adapter.py _optialp.pyd limits.py progress.py linear.py teaching.py methods.py highs_templates.py adapters.py
          registry.py knapsack.py highs_adapter.py interop.py index.html ui.js draw.js studio.js
          insights.js research.js model_views.js projection.js projection.py ui.css studio.css insights.css research.css SOLVERS.md SOLVER_POLICY.md
          hub.js hub.css external.py solver_hub.py adapter_host.py""".split()
@@ -63,7 +63,7 @@ def launcher():
     csc = Path(os.environ['WINDIR'])/'Microsoft.NET'/'Framework64'/'v4.0.30319'/'csc.exe'
     subprocess.run([csc,'/nologo','/target:winexe','/optimize+','/platform:x64','/codepage:65001',
                     '/win32icon:desktop.ico','/out:OptiScope.exe','/r:Microsoft.Web.WebView2.Core.dll',
-                    '/r:Microsoft.Web.WebView2.WinForms.dll', '/r:System.Web.Extensions.dll',SRC/'OptiScope.cs'],cwd=CACHE,check=True)
+                    '/r:Microsoft.Web.WebView2.WinForms.dll', '/r:System.Web.Extensions.dll',SRC/'OptiScope.cs', SRC/'Upgrade.cs'],cwd=CACHE,check=True)
     names=[*files.values(),'OptiScope.exe']
     for target in (LOCAL,DIST):
         target.mkdir(exist_ok=True,parents=True)
