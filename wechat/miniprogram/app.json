@@ -1,0 +1,11 @@
+{
+  "pages": ["pages/lab/index"],
+  "window": {
+    "navigationBarTitleText": "OptiScope · 求解实验室",
+    "navigationBarBackgroundColor": "#102a40",
+    "navigationBarTextStyle": "white",
+    "backgroundColor": "#eff3f6"
+  },
+  "networkTimeout": {"request": 12000},
+  "sitemapLocation": "sitemap.json"
+}

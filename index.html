@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>OptiScope · 求解工作台</title>
+<meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/ui.css">
+<link rel="stylesheet" href="/studio.css"><link rel="stylesheet" href="/research.css"><link rel="stylesheet" href="/insights.css">
+<link rel="stylesheet" href="/hub.css">
+<script defer src="/draw.js"></script><script defer src="/ui.js"></script><script defer src="/studio.js"></script><script defer src="/research.js"></script><script defer src="/projection.js"></script><script defer src="/model_views.js"></script><script defer src="/insights.js"></script><script defer src="/hub.js"></script></head>
+<body>
+<header><div class="bar"><div class="brand"><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><path fill="#80eff0" d="M18 1 34 10 18 19 2 10Z"/><path fill="#6385ff" d="M2 14 16 22V35L2 27Z"/><path fill="#39c7cb" d="M20 22 34 14V27L20 35Z"/><path d="M9 10 18 5 27 10 18 15Z" fill="#162745"/></svg>OptiScope</div>
+<nav class="bar"><span class="active">求解工作台</span><button id="browse" data-icon="grid">算例库</button><button id="hubOpen" hidden data-icon="sliders">求解器管理</button><button id="help" data-icon="book">接入指南</button></nav>
+<div class="grow"></div><button class="local" id="machine" title="查看本机求解环境">本地运行</button><button id="load" data-icon="upload" class="tint">导入模型</button><button id="save" data-icon="download" disabled>导出回放</button></div></header>
+<dialog id="machineInfo">
+ <form method="dialog" class="bar"><h2>本机求解环境</h2><span class="grow"></span><button class="close" aria-label="关闭">×</button></form>
+ <p id="machineSpec"></p><div id="machineSolvers"></div>
+ <p>模型和求解过程保留在这台电脑上。关闭窗口前，请导出需要保留的实验或回放。</p>
+ <small id="machineTip"></small>
+</dialog>
+<dialog id="hub">
+ <div class="bar hubTop"><h2>求解器管理</h2><span class="grow"></span><button id="hubScan">重新检测</button><button id="hubAdd" class="primary">＋ 添加求解器</button><button class="close" aria-label="关闭">×</button></div>
+ <div id="hubNote" role="status" hidden></div>
+ <div id="hubOverview">
+  <p id="hubEnv"></p><div id="hubBuiltins"></div>
+  <div class="hubHeading">我的接入 <small id="hubCount"></small></div><div id="hubProfiles"></div>
+  <div class="hubHeading">检测到的程序和 Python 环境</div><small>仅查找本机常见安装目录和环境变量。检测不会运行程序或验证许可证。</small>
+  <div id="hubDetected"></div>
+ </div>
+ <section id="hubEdit" hidden>
+  <button id="hubBack" class="mini">← 返回列表</button>
+  <div class="hubGrid">
+   <label>显示名称<input id="hubName" maxlength="60" placeholder="例如  实验室求解器"></label>
+   <label>接入方式<select id="hubKind">
+     <option value="files">自研程序 · JSON 文件</option><option value="stdio">自研程序 · 标准输入输出</option>
+     <option value="adapter">Python 函数 · solve</option>
+     <option value="sdk_highs">Python 环境 · SciPy / HiGHS</option>
+     <option value="sdk_copt">Python 环境 · COPT</option>
+     <option value="sdk_ortools">Python 环境 · OR-Tools</option>
+     <option value="copt">COPT 命令行</option><option value="highs">HiGHS 命令行</option>
+     <option value="gurobi">Gurobi 命令行</option><option value="cbc">CBC 命令行</option>
+   </select></label>
+  </div>
+  <label>求解器程序<span class="bar"><input class="grow" id="hubPath" placeholder="选择本机 .exe 或 .py 文件"><button id="hubPick">浏览…</button></span></label>
+  <label id="hubPythonRow" hidden>Python 解释器（留空使用工作台环境）<span class="bar"><input class="grow" id="hubPython" placeholder="python.exe 自定义路径"><button id="hubPickPy">浏览…</button></span></label>
+  <div id="hubInstructions"></div>
+  <div id="hubCustom">
+   <label>适用问题</label><div id="hubTypes"></div>
+   <details id="hubMore"><summary>参数、结果字段和自定义模型类型</summary>
+    <label>命令参数，每行一个参数，不需要引号<textarea id="hubArgs" rows="3" spellcheck="false"></textarea></label>
+    <small>可用占位符为 {input}、{output}、{ms}、{seconds}。工作目录为独立的临时目录。</small>
+    <div class="hubGrid hubFields">
+     <label>变量数组<input id="hubX" placeholder="x"></label><label>目标值<input id="hubV" placeholder="v"></label>
+     <label>目标界<input id="hubB" placeholder="b"></label><label>状态<input id="hubStatus" placeholder="status"></label>
+    </div><small>填入程序返回的 JSON 字段名，嵌套字段用点分隔，例如 result.values。</small>
+    <label>其他模型的 type<input id="hubExtra" placeholder="多个英文标识用逗号分隔"></label>
+   </details>
+  </div>
+  <div class="bar hubBottom"><small class="grow">试算使用内置公开算例，限时 5 秒。</small><button id="hubTest">试算</button><button id="hubSave" class="primary">保存并启用</button></div>
+ </section>
+</dialog>
+<main>
+<section class="console"><div class="bar controls">
+<label class="grow">模型与算例<select id="sample" aria-label="模型或算例"></select></label>
+<button id="edit" data-icon="edit" title="编辑模型" disabled>编辑</button>
+<label>求解器<select id="engine"><option value="auto">自动匹配</option></select></label>
+<label id="modeBox" hidden>求解方式<select id="mode"><option value="native">原生求解</option><option value="teach">教学分支定界</option><option value="cuts">割平面实验</option></select></label>
+<div id="budgetBox" class="budgetField"><label for="budget">求解限时 <small>最长 24 小时</small></label><div id="timeInput"></div></div>
+<button id="run" class="primary" data-icon="play" disabled>运行求解</button>
+</div>
+<div class="bar" id="teachSettings" hidden>
+ <span class="teachLabel">教学设置</span>
+ <label>搜索顺序<select id="strategy"><option value="bfs">广度优先</option><option value="dfs">深度优先</option><option value="best_bound">最佳界优先</option></select></label>
+ <label id="axisBox" hidden>优先分支<select id="axis"></select></label>
+ <label>节点上限<input type="number" id="nodeLimit" min="1" max="5000" step="1" required value="120"></label>
+ <small>1–5000 个节点 · 各节点共享限时</small>
+</div>
+<div class="bar" id="cutSettings" hidden><label>割轮数上限<input id="cutLimit" type="number" min="1" max="40" value="12" step="1" required></label><small>逐轮分离有效不等式并重解 LP。没有新割时交给 COPT 求整数解。</small></div>
+<div class="bar tools">
+<button id="generate" data-icon="sliders" disabled>参数与规模</button><button id="compare" data-icon="compare" disabled>同题对比</button>
+<button id="experiment" data-icon="delta" disabled>重复实验</button><button id="map" data-icon="map" disabled>变量映射</button><span class="grow"></span>
+<label class="switch"><input id="live" type="checkbox" checked>实时观察</label>
+<button id="cancelRun" hidden>停止求解</button>
+</div>
+</section>
+<div id="error" role="alert" hidden></div>
+<article id="monitor" hidden>
+<div class="bar"><span class="pulse"></span><h2 id="liveTitle">实时观察</h2><span class="grow"></span><small id="liveInfo"></small></div>
+<div class="liveGrid"><div><svg id="livePlot" viewBox="0 0 640 205" aria-label="实时目标轨迹"></svg><p id="liveHint"></p></div><div id="liveList"></div></div>
+</article>
+<article id="comparison" hidden>
+<div class="bar"><h2>同一算例 · 求解器对比</h2><small id="cmpSummary"></small><span class="grow"></span><button id="cmpSave">导出数据</button><button id="cmpClose">收起</button></div>
+<div id="cmpTable" class="scroll"></div>
+<div id="cmpLegend" class="bar"></div>
+<svg id="cmpChart" viewBox="0 0 900 240" aria-label="同一时间轴上的可行目标值"></svg>
+<label class="bar" id="clockRow">观察时刻<input type="range" id="cmpClock" min="0" max="1000" value="1000"><output id="clockValue"></output></label>
+<p id="cmpNote"></p></article>
+<section id="result" hidden>
+<div class="bar title"><h1 id="title"></h1><span id="status"></span><span id="pending" hidden>参数已改，重新运行后生效</span><div class="grow"></div><small id="timing"></small></div>
+<div id="metrics"></div>
+<article id="methodBar" hidden></article>
+<div class="layout">
+<article id="treeWrap" hidden>
+ <div class="bar"><h2>分支定界树</h2><small id="treeStats"></small><span class="grow"></span><button id="treeSave" class="mini" title="导出整棵树为矢量图">SVG</button><button id="treeExpand" class="mini" title="展开分支树" aria-label="展开分支树" data-icon="expand"></button></div>
+ <div class="bar treeTools">
+  <button id="treeLess" aria-label="缩小分支树">−</button><button id="treeScale" title="切到完整布局并按 100% 自由拖动">100%</button><button id="treeMore" aria-label="放大分支树">＋</button>
+  <button id="treeFit" title="完整布局">全树</button><button id="treeLocal" title="只看当前节点附近的分支">局部</button><button id="treeCenter" title="定位当前节点，恢复可读比例">定位</button>
+  <span class="grow"></span>
+  <form id="treeFind"><input type="number" min="0" step="1" required id="nodeId" aria-label="节点编号" placeholder="节点 ID"><button title="跳转到已求解的节点">跳转</button></form>
+ </div>
+ <div id="treePane">
+  <svg id="tree" aria-label="分支定界树，滚轮缩放，拖动平移，点击查看节点"></svg>
+  <div id="treeTip" hidden></div>
+  <span id="treeHint">滚轮缩放 · 拖动平移 · 点击节点</span>
+ </div>
+ <div id="treeKeys" class="bar"></div>
+ <div id="nodeDetail"></div>
+</article>
+<article id="stage"><div class="bar"><h2 id="view"></h2><span class="grow"></span>
+<button class="mini" id="graphSave" title="导出当前视图为矢量图">SVG</button><button class="mini" id="resetAngle" hidden title="恢复初始视角" data-icon="reset">复位</button><select id="layer" aria-label="显示视图"><option value="main">模型视图</option><option value="dist">变量分布</option><option value="diff">变量变化</option></select>
+<button id="enlarge" class="mini" aria-label="放大视图" title="放大视图" data-icon="expand"></button></div>
+<div id="sliceAxes" class="bar" hidden><label>方式<select id="spaceMode"><option value="slice">切片</option><option value="project">投影</option></select></label><label>展示<select id="sliceMode"><option value="full" hidden>完整三维</option><option value="2">二维切片</option><option value="3">三维切片</option><option value="matrix">约束矩阵</option></select></label><label>横轴<select id="sliceX"></select></label><label>纵轴<select id="sliceY"></select></label><label>Z 轴<select id="sliceZ"></select></label><small id="sliceNote">其余变量固定在当前解</small></div>
+<div id="legend"></div><div class="viewport"><div id="lens"><button id="lensMinus" aria-label="缩小模型">−</button><button id="lensFit" title="还原比例和位置">100%</button><button id="lensPlus" aria-label="放大模型">＋</button></div><svg id="graph" viewBox="0 0 640 360" role="img" aria-label="当前求解状态"></svg></div>
+<div id="objectInfo" hidden><span id="objectText"></span><button id="clearObject" title="取消选择">×</button></div>
+<div class="bar detail"><div id="caption"></div><small id="pick"></small><div id="resources" hidden><button id="resPrev" class="mini" aria-label="上一组资源">‹</button><button id="resNext" class="mini" aria-label="下一组资源">›</button></div></div>
+<div class="bar transport"><button id="back" aria-label="上一步" data-icon="prev"></button><button id="play" data-icon="play"><span>播放</span></button><button id="forward" aria-label="下一步" data-icon="next"></button><input id="slider" type="range" aria-label="当前事件" min="0" value="0"><span id="position"></span><select id="speed" aria-label="回放速度"><option value="1250">慢速</option><option value="650" selected>常速</option><option value="175">快速</option></select></div>
+</article>
+<article class="log"><div class="bar"><h2 data-icon="log">求解事件</h2><span id="nEvents"></span><span class="grow"></span><small>时间 / ms</small></div><div id="eventList"></div></article>
+<article class="chart"><div class="bar"><h2 id="trendTitle">收敛过程</h2><span class="grow"></span><small id="trendKey"></small><button id="zoom" hidden>完整曲线</button></div>
+<svg id="trend" viewBox="0 0 640 173" role="img" aria-label="目标值和界"></svg>
+</article>
+<article class="values"><div class="bar"><h2 id="variableTitle">变量</h2><span class="grow"></span><input type="search" id="filter" placeholder="搜索变量" aria-label="筛选变量"></div><div id="vars"></div><div class="bar" id="pages" hidden><button id="prevPage">上一页</button><small id="page"></small><button id="nextPage">下一页</button></div>
+<section id="constraints" hidden><div class="bar"><h2>约束余量</h2><span class="grow"></span><small id="bindingCount"></small></div>
+<p>点击约束，在图中标出它的边界。</p><div id="slacks"></div></section></article>
+</div>
+<div class="bar dataTools"><button id="eventCSV" data-icon="download">事件明细 CSV</button><button id="trendSave">轨迹 SVG</button><span class="grow"></span><small id="exportHint"></small></div>
+<p id="note"></p>
+</section>
+<p role="status" id="progress"></p>
+</main>
+<dialog id="lab">
+ <div class="bar"><h2>重复实验</h2><span class="grow"></span><button type="button" id="labClose" class="closeLab">关闭</button></div>
+ <p id="labModel"></p>
+ <form id="labForm"><fieldset id="labSetup">
+  <div class="labFields">
+   <label>正式轮数<input id="repeats" type="number" required min="1" max="50" value="5"></label>
+   <label>预热轮数<input id="warmups" type="number" required min="0" max="5" value="1"></label>
+   <label id="labModeBox">实验方案<select id="labMode"><option value="single">当前设置</option><option value="tree">三种搜索顺序</option><option value="engines">全部适用求解器</option><option value="cuts">显式加割与原生 MIP</option></select></label>
+  </div>
+  <div class="bar goalRow"><label>达标条件<select id="goalSense"><option value="max">目标值 ≥</option><option value="min">目标值 ≤</option></select></label><label class="grow">目标阈值（可选）<input id="goalValue" type="number" step="any" placeholder="留空则不统计达标时间"></label></div>
+  <p id="labPlan"></p>
+ </fieldset>
+ <div class="bar"><button class="primary" id="labRun" type="submit">开始实验</button><button type="button" id="labStop" hidden>停止实验</button><span id="labStatus" role="status"></span><span class="grow"></span><button type="button" id="labCSV" disabled>明细 CSV</button><button type="button" id="labJSON" disabled>实验 JSON</button></div>
+ </form>
+ <progress id="labProgress" value="0" max="1" hidden></progress>
+ <div id="labOutput" hidden>
+  <h3>求解耗时分布 · ms</h3>
+  <svg id="labPlot" viewBox="0 0 700 130" role="img" aria-label="各方案的求解耗时四分位区间和中位数"></svg>
+  <div class="scroll" id="labTable"></div>
+  <p>区间为第 25 至 75 百分位，圆点表示中位数。耗时统计排除预热和报错，包含达到限时的运行。目标值仅统计有记录的可行结果。首解为首次观察到可行目标值的时间，可能是空背包。达标耗时仅对有达标记录的正式轮次取中位数，缺失记录不计为零。</p>
+  <details><summary>查看每次运行</summary><div class="scroll" id="labRows"></div></details>
+ </div>
+</dialog>
+<dialog id="builder"><div class="bar"><h2>自定义算例</h2><span class="grow"></span><button class="close">关闭</button></div>
+<p>按参数生成一份新数据，保留原算例。相同参数和种子会生成相同数据。</p>
+<form id="makeForm">
+<label>问题类型<select id="family"></select></label>
+<div id="fields"></div><p id="sizeHint"></p><div class="issue" id="buildError" role="alert"></div>
+<div class="bar"><button type="button" id="genSave">下载 JSON</button><span class="grow"></span><button class="primary" type="submit">生成并求解</button></div></form></dialog>
+<dialog id="compareOptions"><div class="bar"><h2>同题对比</h2><span class="grow"></span><button class="close">关闭</button></div>
+<p id="compareIntro"></p><div id="compareEngines"></div>
+<div id="cmpLimit"><label for="cmpBudget">每个求解器的限时 · 最长 24 小时</label><div id="cmpInput"></div></div>
+<p>按顺序运行，减少 CPU 争用。求解时间不含程序启动与浏览器绘图。各引擎的计时范围、线程及停止容差可能不同，仅供探索。</p>
+<div class="issue" id="cmpError" role="alert"></div><button id="cmpStart" class="primary">开始对比</button></dialog>
+<dialog id="mapping"><div class="bar"><h2>变量语义映射</h2><span class="grow"></span><button class="close">关闭</button></div>
+<p>填写原变量名或从 #0 开始的编号。自动填入的关系供编辑，工时、容量和价值默认为 1，请按模型修改。导出回放会保留设置。</p>
+<div id="mapNames"></div>
+<label>显示方式<select id="mapKind"><option value="assign">分配矩阵 · 是否被选中</option><option value="gantt">甘特图 · 开始时间</option><option value="flow">网络图 · 弧流量</option><option value="items">物品选择 · 是否装入</option><option value="alias">自定义变量名称</option></select></label>
+<div class="bar"><small id="mapHelp"></small><span class="grow"></span><button id="fillMap">自动填入</button></div>
+<textarea id="bindings" spellcheck="false" aria-label="变量对应关系"></textarea>
+<div class="issue" id="mapError" role="alert"></div><div class="bar"><button id="clearMap">恢复原视图</button><span class="grow"></span><button id="saveMap" class="primary">应用映射</button></div></dialog>
+<dialog id="editor"><div class="bar"><h2>编辑模型</h2><span class="grow"></span><button class="close">关闭</button></div><p id="guide"></p>
+<textarea spellcheck="false" id="json" aria-label="模型 JSON"></textarea><div class="bar"><button id="modelSave" data-icon="download">保存模型</button><span class="grow"></span><button class="primary" id="apply">应用并求解</button></div><p id="syntax" role="alert"></p></dialog>
+<dialog id="importer"><div class="bar"><h2>导入模型或回放</h2><span class="grow"></span><button class="close">关闭</button></div>
+<p>文件只在本机处理。已有求解记录可直接回放，无需重新求解。</p>
+<div class="seg"><button id="fromFile" aria-pressed="true">本地文件</button><button id="fromText" aria-pressed="false">粘贴文本</button></div>
+<label id="drop"><span data-icon="upload"></span><b id="filename">选择文件或拖到这里</b><small id="fileinfo">JSON、LP、MPS、PB、PBTXT、TextProto · 最大 16 MB</small><input type="file" id="file" aria-label="选择文件"></label>
+<textarea id="paste" hidden placeholder="粘贴 JSON 模型、回放、LP、MPS 或文本 protobuf" aria-label="模型文本" spellcheck="false"></textarea>
+<div class="bar inputs"><label class="grow">模型格式<select id="format"><option value="">请选择来源</option><option value="json">JSON 模型或回放</option><option value="lp">LP</option><option value="mps">MPS</option><option value="cp">CP-SAT · CpModelProto</option><option value="mp">MPSolver · MPModelProto</option><option value="math">MathOpt · ModelProto</option></select></label>
+<label id="textBox" hidden>编码<select id="encoding" aria-label="protobuf 编码"><option value="binary">二进制 .pb</option><option value="text">文本 .pbtxt / .textproto</option></select></label>
+<label id="importEngineBox" class="grow" hidden>求解器<select id="importEngine"></select></label></div>
+<div id="importLimit" class="budgetField" hidden><label for="importBudget">求解限时 · 最长 24 小时</label><div id="importTime"></div></div>
+<div id="preview" role="status"></div>
+<div class="bar"><button id="how" data-icon="book">如何导出模型</button><span class="grow"></span><button class="primary" id="upload" disabled>导入并求解</button></div></dialog>
+<dialog id="library"><div class="bar"><h2>算例库</h2><span class="grow"></span><button class="close">关闭</button></div>
+<p>选择算例立即求解，也可以下载 JSON 模板，修改数据后再导入。</p>
+<input id="query" type="search" placeholder="搜索问题、算法或视图，例如 VRP、调度、分支树" aria-label="搜索算例"><div id="catalog"></div></dialog>
+<dialog id="manual"><div class="bar"><h2>接入指南</h2><span class="grow"></span><button class="close">关闭</button></div>
+<p>选择你手中的模型来源，按示例导出后使用“导入模型”。</p>
+<div id="methods" class="bar"></div><div id="instructions"></div>
+<div class="bar"><button id="templates" data-icon="grid">查看算例与视图</button><span class="grow"></span><button class="primary" id="begin" data-icon="upload">导入模型</button></div>
+</dialog>
+</body></html>

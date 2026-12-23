@@ -1,0 +1,9 @@
+{
+  "highs": {
+    "name": "HiGHS · SciPy",
+    "module": "highs_adapter",
+    "types": [
+      "linear"
+    ]
+  }
+}

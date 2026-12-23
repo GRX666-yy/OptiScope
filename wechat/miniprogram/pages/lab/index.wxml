@@ -1,0 +1,107 @@
+<view class="hero">
+  <view class="top">
+    <text class="eyebrow">OPTISCOPE  /  LAB</text>
+    <text class="status" bindtap="disconnect" wx:if="{{connected}}">● 已连接 · 退出</text>
+    <text wx:else class="status off">○ 未连接</text>
+  </view>
+  <view class="heading">{{connected ? '新建求解任务' : '在线求解实验室'}}</view>
+  <view class="intro">{{connected ? '共 ' + models.length + ' 个算例可用' : '手机提交模型，服务器计算，结果可回放。'}}</view>
+  <view class="mesh"><view class="ring"></view><view class="ring turn"></view><view class="orbit"></view></view>
+</view>
+<view class="wrap">
+  <view wx:if="{{!connected}}" class="card">
+    <view class="title">连接实验室</view>
+    <view class="endpoint">{{origin}}</view>
+    <form bindsubmit="connect">
+      <input class="field" password name="code" placeholder="输入个人访问码" maxlength="128" />
+      <button class="primary" form-type="submit" loading="{{waiting}}" disabled="{{waiting}}">连接服务</button>
+    </form>
+    <view class="hint">访问码仅在本次连接中使用。求解数据会发送至上方服务器，结果保留约 15 分钟。</view>
+  </view>
+  <block wx:else>
+    <view class="card">
+      <view class="top">
+        <text class="title">实验配置</text>
+        <button class="link" bindtap="recent" disabled="{{busy || waiting}}">最近任务 ↗</button>
+      </view>
+      <view class="label">模型算例</view>
+      <picker mode="selector" range="{{models}}" range-key="title" value="{{modelIndex}}" bindchange="selectModel" disabled="{{busy || waiting}}">
+        <view class="field top"><text>{{model.title}}</text><text class="arrow">⌄</text></view>
+      </picker>
+      <view class="pair">
+        <view class="cell">
+          <view class="label">求解器</view>
+          <picker mode="selector" range="{{model.engines}}" range-key="name" value="{{engineIndex}}" bindchange="selectEngine" disabled="{{busy || waiting}}">
+            <view class="field top"><text>{{engine.name}}</text><text class="arrow">⌄</text></view>
+          </picker>
+        </view>
+        <view class="cell">
+          <view class="label">限时 / 毫秒</view>
+          <input type="number" class="field" value="{{budget}}" maxlength="5" bindinput="budget" disabled="{{busy || waiting}}" />
+        </view>
+      </view>
+      <view wx:if="{{model.hint}}">
+        <view class="top edit">
+          <text class="link" bindtap="toggle">{{edit ? '收起数据 −' : '查看或修改模型数据 ＋'}}</text>
+          <button class="link" wx:if="{{edit}}" bindtap="reset" disabled="{{busy || waiting}}">还原</button>
+        </view>
+        <block wx:if="{{edit}}">
+          <view class="hint">{{model.hint}}</view>
+          <textarea class="code" value="{{draft}}" bindinput="draft" disabled="{{busy || waiting}}" maxlength="32768" />
+        </block>
+      </view>
+      <view class="hint" wx:else>使用内置算例数据</view>
+      <button wx:if="{{busy}}" bindtap="cancel" disabled="{{job.state === 'cancelling'}}" class="secondary">取消任务</button>
+      <button wx:else class="primary" loading="{{waiting}}" disabled="{{waiting}}" bindtap="submit">提交求解 →</button>
+    </view>
+  </block>
+  <view class="error" wx:if="{{error}}">{{error}}</view>
+  <view class="card" wx:if="{{job}}">
+    <view class="top"><text class="title">{{title}}</text><text class="badge">{{stage}}</text></view>
+    <view class="hint">{{job.engine || ''}} · {{job.status || stage}} · 限时 {{job.budget_ms}} ms</view>
+    <view class="hint">服务端耗时 {{job.elapsed_ms}} ms（含排队和启动）</view>
+    <view wx:if="{{busy}}" class="rail"><view class="moving"></view></view>
+    <block wx:if="{{result}}">
+      <view class="stats">
+        <view><view class="caption">目标值</view><text>{{result.objective}}</text></view>
+        <view><view class="caption">目标界</view><text>{{result.bound}}</text></view>
+        <view><view class="caption">求解 / ms</view><text>{{result.time}}</text></view>
+      </view>
+      <view class="top">
+        <text class="sub">{{result.tag}}</text>
+        <text class="caption" wx:if="{{result.lp !== '—'}}">LP {{result.lp}}</text>
+        <text wx:if="{{!busy}}" class="caption">{{step + 1}} / {{total}} 帧</text>
+      </view>
+      <view class="top playback" wx:if="{{total > 1}}">
+        <button class="link" bindtap="play">{{playing ? '暂停' : '回放'}}</button>
+        <slider min="0" max="{{total - 1}}" value="{{step}}" bindchange="jump" activeColor="#087c75" block-color="#087c75" block-size="16" />
+      </view>
+      <view class="hint" wx:if="{{job.count > total}}">原始 {{job.count}} 帧，已等距抽取 {{total}} 帧。</view>
+      <block wx:if="{{result.map}}">
+        <view class="map">
+          <view class="line" wx:for="{{result.map.lines}}" wx:key="*this" style="{{item}}"></view>
+          <view class="node {{item.id === 0 ? 'depot' : ''}}" wx:for="{{result.map.nodes}}" wx:key="id" style="{{item.style}}">{{item.id}}</view>
+        </view>
+        <view class="route" wx:for="{{result.map.routes}}" wx:key="color" style="color:{{item.color}}">车 {{index+1}}　{{item.text}}</view>
+      </block>
+      <view class="board" wx:if="{{result.board}}">
+        <view class="rank" wx:for="{{result.board}}" wx:key="index">
+          <view class="square {{cell.dark ? 'dark' : ''}}" wx:for="{{item}}" wx:for-item="cell" wx:key="index" style="font-size:{{420 / result.total}}rpx">{{cell.queen ? '♛' : ''}}</view>
+        </view>
+      </view>
+      <block wx:if="{{result.machines}}">
+        <view class="hint">排程 · 0 至 {{result.end}}　J 表示工件</view>
+        <view class="top track" wx:for="{{result.machines}}" wx:key="index">M{{index+1}}
+          <view class="lane"><view class="op" wx:for="{{item}}" wx:for-item="op" wx:key="style" style="{{op.style}}">J{{op.job}}</view></view>
+        </view>
+      </block>
+      <view class="hint" wx:if="{{result.total > 0}}">变量值 · 共 {{result.total}} 项{{result.total > 30 ? '，仅显示非零项' : ''}}</view>
+      <view class="variable" wx:for="{{result.visible}}" wx:key="id">
+        <text class="varname">{{item.name}}</text>
+        <view class="bar"><view style="width:{{item.width}}%"></view></view>
+        <text class="number">{{item.value}}</text>
+      </view>
+    </block>
+  </view>
+  <view class="footer" wx:if="{{connected}}">服务保留结果约 15 分钟 · 限时 1 至 60,000 毫秒</view>
+</view>

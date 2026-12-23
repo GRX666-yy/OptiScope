@@ -1,0 +1,43 @@
+#cutSettings{padding:9px 18px;border-top:1px solid #e2e9fa;background:#f7f9ff}
+#cutSettings label{display:flex;align-items:center;gap:10px;font-weight:550}
+#cutSettings input{width:75px;margin:0;padding:5px 8px}
+#cutSettings small{font-size:12px}
+#methodBar{display:grid;grid-template-columns:minmax(180px,1fr) minmax(480px,1.5fr);gap:9px 18px;margin-bottom:14px;background:linear-gradient(112deg,#f8fbff,white 75%);padding:14px 19px}
+.methodHead{display:flex;align-items:center;gap:12px}
+.methodHead b{font-size:12px;color:#4051b4;background:#e7eeff;padding:5px 9px;border-radius:7px;white-space:nowrap}
+.methodHead code{font:600 16px/1.6 Consolas,"Microsoft YaHei",monospace;overflow:auto;max-height:76px;overflow-wrap:anywhere;color:#182f50}
+.methodStats{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.methodStats>div{padding-left:14px;border-left:1px solid var(--edge);min-width:0;overflow-wrap:anywhere}
+.methodStats small{font-size:12px}
+.methodStats strong{display:block;font-size:17px;line-height:1.4}
+.methodStats>div:first-child strong{font-size:14px}
+.methodStats>div:last-child strong{color:#087b70}
+#methodBar .rounds{position:relative;display:flex;gap:6px;overflow:auto;grid-column:1/-1;scrollbar-width:thin;padding-top:8px;border-top:1px solid var(--line)}
+.rounds button{font-size:12px;min-width:44px;padding:5px 12px;flex-shrink:0}
+.rounds button[aria-pressed=true]{background:#314dcc;color:#fff;border-color:transparent}
+#methodBar p{font-size:12px;grid-column:1/-1}
+#lens{position:absolute;display:flex;z-index:1;right:8px;bottom:7px;border:1px solid #ced9ed;border-radius:7px;overflow:hidden;background:#ffffffee;box-shadow:0 2px 4px #172d5112}
+#lens button{border-radius:0;border:0;padding:2px 6px;height:25px;font-size:16px;color:#35496e;background:none}
+#lens button:hover{background:#edf2ff}
+#lens #lensFit{font-size:11px;min-width:45px;font-weight:650;border-inline:1px solid var(--line)}
+#graph.canPan{cursor:grab;touch-action:none}
+#graph.canPan:active{cursor:grabbing}
+#graph [data-info]{cursor:pointer;transition:opacity .15s}
+#graph [data-info]:hover,#graph .picked{filter:drop-shadow(0 0 3px #334fe296)}
+#graph g.picked circle:first-of-type,#graph circle.picked,#graph rect.picked{stroke:#4057d6;stroke-width:2}
+#graph .faint{opacity:.12}
+#graph text{pointer-events:none}
+#objectInfo{display:flex;align-items:center;justify-content:space-between;color:#243d91;background:#eef3ff;border-radius:8px;padding:7px 12px;margin-top:7px;font-size:13px;overflow-wrap:anywhere;gap:8px}
+#clearObject{border:0;background:none;padding:0 6px;font-size:18px}
+#graph .cutSurface{animation:showCut .35s ease-out}
+@keyframes showCut{from{opacity:.15}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){#graph .cutSurface{animation:none}}
+@media(max-width:900px){#methodBar{grid-template-columns:1fr}.methodStats>div:first-child{border:0;padding:0}.methodStats>div{padding-left:8px}}
+@media(max-width:600px){#methodBar{padding:12px;grid-template-columns:minmax(0,1fr)}.methodStats{display:grid;grid-template-columns:1fr 1fr}.methodStats>div{border:0;padding:0}.methodStats strong{font-size:14px}.methodHead code{font-size:13px}#lens{bottom:3px;right:4px}#lens button{height:20px}#lens #lensFit{min-width:30px}#cutSettings{padding:8px 12px}}
+#graph [data-facility],#graph [data-customer]{pointer-events:bounding-box}
+#graph [data-info] text{pointer-events:visiblePainted}
+
+
+#graph [data-group].picked rect,#graph [data-resource].picked rect:first-of-type{stroke:#344de2;stroke-width:1.6}
+#graph [data-group].faint:hover{opacity:.75}
+#graph [data-group] text{pointer-events:none}

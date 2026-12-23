@@ -1,0 +1,16 @@
+**
+!requirements-online.txt
+!app.py
+!online.py
+!mobile_models.py
+!limits.py
+!progress.py
+!registry.py
+!adapters.py
+!knapsack.py
+!highs_adapter.py
+!linear.py
+!methods.py
+!copt_templates.py
+!solvers.json
+!examples.json

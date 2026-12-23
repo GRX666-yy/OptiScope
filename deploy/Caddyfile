@@ -1,0 +1,11 @@
+{$LAB_DOMAIN} {
+    handle /v1/* {
+        request_body {
+            max_size 32KB
+        }
+        reverse_proxy solver:8787
+    }
+    handle {
+        respond 404
+    }
+}

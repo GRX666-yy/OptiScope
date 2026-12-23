@@ -1,0 +1,4 @@
+starlette==1.0.0
+uvicorn==0.46.0
+ortools==9.15.6755
+scipy==1.17.1

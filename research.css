@@ -1,0 +1,142 @@
+/* Teaching controls and the linked node inspector */
+#teachSettings{padding:10px 18px;border-top:1px solid #e2e9fa;background:#f7f9ff;gap:12px 20px}
+.teachLabel{font-size:13px;font-weight:600;color:#344cb5}
+#teachSettings label{display:flex;align-items:center;gap:9px;white-space:nowrap;font-size:12px}
+#teachSettings select,#teachSettings input{height:32px;width:auto;margin:0;padding-block:5px;font-size:13px}
+#teachSettings label:after{bottom:14px}
+#teachSettings small{font-size:12px;margin-left:auto}
+#teachSettings #nodeLimit{width:100px}
+#teachSettings #axis{max-width:200px}
+.layout.hasTree{grid-template-columns:minmax(0,1.06fr) minmax(0,1fr);align-items:stretch}
+.hasTree .log{grid-column:2;grid-row:2;min-height:275px}
+.hasTree .chart{grid-column:1;grid-row:2}
+.hasTree .values{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);column-gap:32px;grid-template-rows:auto 1fr auto}
+.hasTree .values:not(:has(#constraints:not([hidden]))){display:block}
+.hasTree #constraints{grid-column:2;grid-row:1/4;border-top:0;margin-top:0;padding-top:0}
+.hasTree #vars,.hasTree #pages{grid-column:1}
+.hasTree .values:not(:has(#constraints:not([hidden]))) #vars{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:2px 12px}
+#treeWrap{display:flex;min-width:0;flex-direction:column}
+#treeWrap h2:before{content:"";display:inline-block;width:4px;height:15px;vertical-align:-2px;border-radius:4px;background:#405bd9;margin-right:8px}
+#treeWrap .bar{gap:7px}
+#treeStats{font-size:12px}
+#treeWrap .treeTools{margin:10px 0;gap:5px}
+.treeTools button,#treeFind input,.dataTools button,#graphSave,#treeSave,#toParent,#lab button:not(.primary){font-size:12px;padding:5px 10px;height:30px}
+.treeTools button{font-weight:550}
+#treeMore,#treeLess{font-size:17px;padding-inline:8px}
+#treeScale{border:0;background:#eff3ff;color:#354cc0;padding-inline:5px;min-width:50px}
+#treeFind{display:flex;gap:4px;min-width:0}
+#treeFind input{width:90px}
+#treePane{position:relative;flex:1;min-height:300px;overflow:hidden;background:radial-gradient(#dbe4f2 1px,transparent 1px) 0 0/17px 17px,#f8faff;border-radius:11px;border:1px solid #dee6f3}
+#tree{position:absolute;inset:0;display:block;cursor:grab;width:100%;height:100%;touch-action:none;user-select:none}
+#tree:active{cursor:grabbing}
+#tree g:hover rect,#tree g:focus-visible rect{stroke-width:2.5;stroke:#324cc7}
+#tree g text{font-weight:500;pointer-events:none}
+#treeHint,#treeTip{position:absolute;pointer-events:none;font-size:11px;line-height:1.5;border-radius:6px}
+#treeHint{bottom:5px;left:7px;background:#ffffffd9;color:#586d8a;padding:2px 6px}
+#treeTip{background:#172b4bf5;color:white;padding:7px 10px;max-width:90%;overflow-wrap:anywhere;z-index:1}
+#treeKeys{margin-block:8px;gap:5px;flex-wrap:wrap}
+#treeKeys button{font-size:12px;padding:3px 5px;gap:5px;border-color:transparent;color:#445673}
+#treeKeys button:enabled:hover{background:#eff3ff}
+#treeKeys i{width:8px;height:8px;border-radius:50%}
+#nodeDetail{border-top:1px solid var(--line);padding-top:10px}
+#nodeDetail b{font-size:13px;overflow-wrap:anywhere}
+#nodeDetail small{font-size:12px}
+#toParent{height:25px;padding:3px 7px;color:#3952cb;background:#f7f9ff}
+.nodeStats{display:grid;grid-template-columns:repeat(auto-fit,minmax(65px,1fr));gap:6px;margin:8px 0}
+.nodeStats div{padding:6px 7px;background:#f3f6fc;border-radius:7px;overflow-wrap:anywhere}
+.nodeStats strong{display:block;font-size:14px}
+#nodeDetail .nodeStats small{font-size:11px}
+.nodePath,.nodeVector{font-size:12px;max-height:46px;overflow:auto;overflow-wrap:anywhere;line-height:1.8}
+.nodePath{color:#344db1}
+.nodeVector{color:#475f7f}
+#treeWrap.expanded{position:fixed;inset:3vh 3vw;z-index:6;box-shadow:0 0 0 100vmax #0e2043ad;overflow:auto}
+body:has(.expanded){overflow:hidden}
+#eventList button.moreLog{display:block;text-align:center;font-size:13px;background:#f2f6fc;color:#3b53bc}
+.hasTree #eventList button{grid-template-columns:36px minmax(0,1fr) auto}
+.hasTree #eventList button>small:first-child{border-radius:7px}
+#position{width:auto;min-width:38px;white-space:nowrap}
+.dataTools{margin-top:14px;gap:8px}
+.dataTools button{color:#3e5575}
+#lab{width:min(870px,96vw)}
+#lab fieldset{border:0;margin:0;padding:0;min-width:0}
+.labFields{display:grid;grid-template-columns:1fr 1fr 1.6fr;gap:12px}
+.labFields label{margin:0}
+#labModel{padding:10px 13px;background:#f1f5fd;color:#354b70;border-radius:9px;overflow-wrap:anywhere}
+#lab progress{width:100%;height:8px;margin-top:12px;accent-color:var(--teal)}
+#labStatus{font-size:13px;color:#435c88}
+#labOutput{margin-top:20px;border-top:1px solid var(--edge);padding-top:15px}
+#labPlot{width:100%;display:block;margin:12px 0;max-height:285px}
+#labOutput h3{font-size:15px}
+#lab table{font-size:12px;width:100%;border-collapse:collapse;text-align:right;white-space:nowrap}
+#lab th,#lab td{padding:8px;border-bottom:1px solid var(--line)}
+#lab tr>:first-child{text-align:left}
+#lab th{background:#f3f6fc;color:#435a77;font-weight:550}
+#lab summary{cursor:pointer;color:var(--teal)}
+#lab details .scroll{margin-top:10px;max-height:215px}
+@media(max-width:1100px){
+ .layout.hasTree{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .hasTree article{padding:13px}
+ .hasTree #legend{font-size:11px}
+ .hasTree .transport{gap:5px}
+ #teachSettings{gap:10px}#teachSettings small{margin-left:0}
+}
+@media(max-width:900px){
+ .layout.hasTree{grid-template-columns:minmax(0,1fr)}
+ .hasTree .log,.hasTree .chart{grid-row:auto;grid-column:1}
+ .hasTree .values{display:block}
+ .hasTree #constraints{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}
+ #treePane{min-height:320px}
+ .hasTree .log{min-height:unset}
+}
+@media(max-width:650px){
+ #teachSettings{padding:10px;gap:9px}
+ #teachSettings .teachLabel{display:none}
+ #teachSettings label{display:block;flex:1}
+ #teachSettings select,#teachSettings #nodeLimit{width:100%;margin-top:4px;padding-inline:8px}
+ #teachSettings #axis{max-width:100%}
+ #teachSettings small{width:100%;font-size:11px}
+ .treeTools button,#treeFind input{padding-inline:6px}
+ #treeFind{flex:1;min-width:108px}
+ #treeFind input{width:60px;flex:1}
+ #treePane{min-height:260px}
+ #treeKeys button{padding-inline:1px;font-size:11px}
+ #treeWrap #treeKeys{gap:5px}
+ #treeStats{font-size:11px}
+ #treeWrap .mini,#graphSave{padding-inline:6px}
+ #treeWrap>.bar:first-child{gap:4px}
+ #lab .labFields{grid-template-columns:1fr 1fr}
+ #labModeBox{grid-column:1/-1}
+ .nodeStats{grid-template-columns:repeat(3,1fr)}
+ .switch{margin-left:auto}
+ .tools{gap:4px}
+ #stage>.bar:first-child{gap:5px}
+ .hasTree #stage:not(.full){scroll-margin-top:6px}
+}
+#sliceAxes{padding:8px 0;gap:8px}
+#sliceAxes label{display:flex;align-items:center;gap:7px;white-space:nowrap}
+#sliceAxes select{margin:0;max-width:120px;padding:5px 25px 5px 9px}
+#sliceAxes label:after{bottom:15px}
+#sliceAxes small{font-size:11px}
+#caption{max-height:78px;overflow:auto}
+#eventList button:not([aria-current=true]){color:var(--fg)}
+.treeTools button[aria-pressed=true]{background:#e9efff;border-color:#b6c6fb;color:#2c47bc}
+@media(max-width:650px){
+ #treeWrap>.bar:first-child #treeStats{order:5;flex-basis:100%}
+ #treeWrap .treeTools{gap:3px}
+ .treeTools .grow{display:none}
+ #treeFind{margin-top:3px}
+ #treeFind input{flex:1;width:auto}
+ #treeHint{font-size:10px}
+}
+
+
+#sliceAxes{background:#f4f7fc;border:1px solid #e5ebf5;border-radius:10px;padding:9px 12px;margin:10px 0}
+#sliceAxes label[hidden]{display:none}
+#sliceAxes #sliceMode{color:#2f50b6;background-color:#fff;font-weight:600}
+#sliceAxes select{max-width:130px}
+
+#sliceAxes{flex-wrap:wrap}
+#sliceAxes #spaceMode{color:#06796f;background-color:#fff;font-weight:650}
+#sliceNote{flex-basis:100%;color:#526884;line-height:1.6}
+#sliceAxes select{max-width:116px}
+#graph [data-vertex]:hover circle:last-child{fill:#4057d6;stroke:#fff;stroke-width:1.2;r:5px}
