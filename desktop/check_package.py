@@ -32,6 +32,10 @@ def check(folder):
             assert abs(tree['events'][-1]['v']-r['events'][-1]['v'])<1e-6
         checked += 1
     assert checked==18 and info['alp']
+    lesson=dict(n=2,sense='max',objective='3x+5y',rows=['x<=4','y<=6','3x+2y<=18'])
+    trace=json.loads(app.execute(dict(_simplex=lesson)))
+    assert [e['z'] for e in trace['frames']]==[0,30,36] and trace['frames'][-1]['x']==[2,6]
+    print('Simplex pivots verified')
     from alp_adapter import demos
     assert len(demos())==2
     for name,d in demos().items():

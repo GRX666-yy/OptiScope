@@ -111,6 +111,9 @@ def _solve(req):
         from projection import project
         return project(req['_project'])
     budget=request_budget(req)
+    if '_simplex' in req:
+        from simplex import solve as classroom
+        return classroom(req['_simplex'],budget)
     mode=req.get('mode','native')
     options={k:req[k] for k in ('node_limit','strategy','cut_limit') if k in req}
     axis=int(req.get('axis',-1))
@@ -217,7 +220,7 @@ class Server(BaseHTTPRequestHandler):
             return self.send(json.dumps(runtime_info()).encode())
         if self.path=='/solvers':
             return self.send(json.dumps(registry.catalog()).encode())
-        if self.path in ('/updates.js','/hub.js','/hub.css','/model_views.js','/projection.js'):
+        if self.path in ('/simplex.css','/simplex.js','/updates.js','/hub.js','/hub.css','/model_views.js','/projection.js'):
             return self.send((ROOT/self.path[1:]).read_bytes(),'text/javascript' if self.path.endswith('js') else 'text/css')
         pages={'/insights.js':('insights.js','text/javascript'),'/insights.css':('insights.css','text/css'),
                '/research.js':('research.js','text/javascript'),'/research.css':('research.css','text/css'),

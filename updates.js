@@ -33,7 +33,7 @@ window.startUpdates=info=>{
  }
  const fields=['engine','mode','strategy','nodeLimit','cutLimit','axis','speed','repeats','warmups','goalValue','goalSense']
  window.upgradeSnapshot=()=>({
-  schema:1,to:seen,request,sample:$('sample').value,label:$('sample').selectedOptions[0].text,
+  schema:1,to:seen,simplex:window.simplexDraft?.(),request,sample:$('sample').value,label:$('sample').selectedOptions[0].text,
   result:$('result').hidden?null:result,index,latency,
   comparison:$('comparison').hidden?null:{input:comparisonRequest,runs:comparisons,summary:$('cmpSummary').textContent},
   clock:$('cmpClock').value,batch,live:$('live').checked,budget:$('budget').value,unit:$('budgetUnit').value,
@@ -41,6 +41,7 @@ window.startUpdates=info=>{
  })
  function restore(s){
   if(s.schema!==1||s.to!==info.version)throw Error()
+  window.simplexRestore?.(s.simplex)
   request=s.request
   if(Object.hasOwn(examples,s.sample))$('sample').value=s.sample
   else custom(s.label)

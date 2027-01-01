@@ -24,6 +24,12 @@ A local workbench for visualizing optimization models, solver traces and branch-
 2. 完整解压，双击 **OptiScope.exe**。便携版内置 Python、ALP-AWB3、OR-Tools 和 HiGHS。推荐 Windows 10 或 11 x64，运行环境见[桌面版说明](desktop/README.md)。
 3. 打开 **整数规划 · 二维分支**，选择一个子节点，再点它的父节点。观察绿色可行域如何变化。这个例子的最优目标值是 **20**。
 
+### 同时观察单纯形法和图解法
+
+点击顶栏「单纯形法」，输入目标函数和约束。按左右方向键，或点击「播放」，逐步观察当前顶点、进基列、出基行和主元。展开「图解验证」可比较所有二维可行顶点的目标值。[详细步骤与输入规则](GUIDE.md#单纯形法与图解法)
+
+![单纯形法第二步，当前点为 (0, 6)，下一点为 (2, 6)](docs/simplex.png)
+
 ### 体验 ALP-AWB3
 
 ALP-AWB3 为作者自研的用于低延迟多维背包优化求解器。

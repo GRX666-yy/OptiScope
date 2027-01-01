@@ -1,0 +1,80 @@
+#simplexLab{width:min(1580px,98vw);max-width:none;max-height:96vh;padding:0;background:#f3f6fa;border:0;border-radius:17px;box-shadow:0 20px 80px #0e234855;overscroll-behavior:contain}
+#simplexOpen{color:#086b64;background:#edf8f6;font-weight:650}
+#simplexLab .sxHead{background:#102741;color:white;padding:13px 20px;position:sticky;top:0;z-index:6}
+#simplexLab h2,#simplexLab h3{margin:0;letter-spacing:0}
+#simplexLab h2{font-size:18px;color:white}
+.sxHead small{color:#adcbdd}
+.sxMark{display:grid;place-items:center;background:#1e525f;border-radius:11px;width:40px;height:40px}
+#simplexLab button,#simplexLab select,#simplexLab input{font-size:13px;padding:7px 10px;line-height:1.45}
+#simplexLab .sxHead button{background:#ffffff0c;border:1px solid #ffffff36;color:white}
+#simplexLab .sxHead button:hover{background:#ffffff24}
+.sxGrid,.sxViews,.sxWorkspace{display:grid;min-width:0;gap:12px}
+.sxGrid{grid-template-columns:260px minmax(0,1fr);padding:14px;align-items:start}
+.sxViews{grid-template-columns:minmax(320px,.9fr) minmax(380px,1.2fr)}
+.sxCard{background:white;border:1px solid #dbe5ec;border-radius:13px;min-width:0;padding:15px;box-shadow:0 2px 6px #17365304}
+.sxTop,.sxTools,.sxPair,.sxLine{display:flex;gap:6px;align-items:center}
+.sxTop{justify-content:space-between;flex-wrap:wrap}
+.sxTop h3{font-size:15px;color:#172e46}
+#simplexLab .sxTools button{padding:5px 9px;font-size:12px}
+#simplexLab .sxEditor label{font-size:12px;font-weight:600;color:#496379;margin:0}
+.sxInputs{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin-top:12px}
+#simplexLab .sxEditor input,#simplexLab .sxPair select{display:block;width:100%;margin-top:4px;background:#fafcff}
+.sxPair label{flex:1;min-width:0}
+#simplexLab #sxCount{width:72px;margin:0}
+#sxRows{display:grid;gap:6px;max-height:32vh;overflow:auto}
+.sxLine span{min-width:23px;font-size:11px;color:#456578}
+#simplexLab .sxLine input{margin:0;flex:1;font-family:Consolas,monospace}
+#simplexLab .sxLine button{padding:5px;border:0;color:#688197}
+#sxAdd{border-style:dashed;color:#057868}
+.sxEditor small,#sxPoint,#sxAlgebra{color:#546b80;font-size:12px;overflow-wrap:anywhere}
+#sxDomain{font-weight:600;color:#0a756a}
+#sxError{color:#a53a22;font-size:13px;overflow-wrap:anywhere}
+#simplexLab #sxSolve{padding:10px}
+.sxStats{display:grid;grid-template-columns:1fr 1fr 1.6fr;background:#e6f5f2;border:1px solid #c3e7df;border-radius:12px;padding:13px 0;color:#075e59}
+.sxStats div{padding:0 16px;min-width:0;overflow-wrap:anywhere}
+.sxStats div+div{border-left:1px solid #b8dbd6}
+.sxStats b{display:block;font-size:17px}
+.sxStats small{font-size:12px;color:#476d71}
+#sxAxes{font-size:12px;margin-top:6px}
+#sxGraph{width:100%;display:block;touch-action:none;cursor:grab;margin:5px 0}
+#sxGraph [data-v]{cursor:pointer;outline-offset:2px}
+#sxGraph [data-v]:hover{stroke:#ef7e23;stroke-width:3}
+#sxLegend{display:flex;flex-wrap:wrap;gap:5px 12px;font-size:11px;color:#53677c}
+#sxLegend span:before{content:'';display:inline-block;background:#129b82;width:9px;height:9px;border-radius:3px;margin-right:4px}
+#sxLegend span:nth-child(2):before{background:#835bc4}
+#sxLegend span:nth-child(3):before{background:#1855c4;border-radius:50%}
+#sxLegend span:nth-child(4):before{background:#dc7524}
+#sxPoint{margin-top:8px;min-height:37px}
+.sxScroll{max-height:36vh;overflow:auto;margin:12px 0 8px;border:1px solid #dce5ee;border-radius:9px}
+#sxTable table{min-width:100%;width:max-content;font-size:13px;border-collapse:separate;border-spacing:0}
+#sxTable td,#sxTable th{text-align:right;border:0;border-bottom:1px solid #e6ecf3;padding:8px 10px;color:#28405a;background:white;font-variant-numeric:tabular-nums}
+#sxTable th{background:#f0f5fa;color:#526980}
+#sxTable thead th{position:sticky;top:0;z-index:2}
+#sxTable tr>*:first-child{position:sticky;left:0;font-weight:bold;z-index:1;text-align:left}
+#sxTable thead th:first-child{z-index:3}
+#sxTable tr.sxLeave>*{background:#fff2df;color:#a55319}
+#sxTable tr>*.sxEnter{background:#e4f5f1;color:#036c62;font-weight:700}
+#sxTable tr>*.sxPivot{background:#087c6d;color:white;font-weight:bold}
+#sxTable tfoot th{border:0;color:#234379}
+#sxTable .sxRatio{color:#b45412}
+#sxWhy{background:#f3f7fc;border-radius:10px;padding:12px 14px;font-size:13px;line-height:1.8;color:#38526d;overflow-wrap:anywhere}
+#sxWhy b{color:#095b56}
+.sxBoard details{margin-top:9px;color:#485f76;font-size:12px}
+.sxBoard summary{cursor:pointer}
+#sxAlgebra{padding:7px;line-height:1.9}
+.sxBoard.wide{grid-column:1/-1}
+.sxViews:has(.wide) .sxPicture{display:none}
+#sxFraction[aria-pressed=true],#sxSteps .now{background:#e2f4f0;color:#097263;border-color:#69b8a9}
+#simplexLab #sxRange{accent-color:#08786d;width:100%;padding:0;margin:11px 0 8px}
+#sxSteps{display:flex;overflow-x:auto;gap:7px}
+#simplexLab #sxSteps button{font-size:12px;padding:5px 10px}
+#sxStep{font-size:13px}
+.sxWorkspace.dirty{opacity:.55}
+@media(max-width:1080px){.sxGrid{grid-template-columns:230px minmax(0,1fr);gap:8px;padding:8px}.sxCard{padding:11px}.sxViews{gap:8px;grid-template-columns:minmax(255px,.85fr) minmax(310px,1fr)}}
+@media(max-width:890px){.sxGrid{display:block}.sxEditor{margin-bottom:10px}.sxInputs{grid-template-columns:repeat(2,minmax(0,1fr))}#sxRows,#sxError{grid-column:1/-1}.sxInputs small{align-self:center}}
+@media(max-width:650px){.sxViews,.sxInputs{display:block}.sxInputs>*{margin-top:9px!important}.sxInputs small,.sxInputs label{display:block}#sxSolve,#sxAdd{width:100%}.sxPicture{margin-bottom:10px}.sxStats div{padding:0 7px}.sxStats b{font-size:14px}#simplexLab .sxHead{padding:9px;gap:6px;position:static}.sxMark{display:none}.sxHead small{display:none}#simplexLab .sxHead button{font-size:12px;padding:5px}}
+
+#sxGeo summary{color:#096758;cursor:pointer;font-weight:600;font-size:13px}
+#sxGeoList{display:flex;gap:5px;flex-wrap:wrap;margin-top:8px}
+#simplexLab #sxGeoList button{padding:5px 8px;font-size:12px}
+#sxGeoList .winner{background:#e4f6ef;color:#046758;border-color:#94d1c1}

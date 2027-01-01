@@ -3,10 +3,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/ui.css">
 <link rel="stylesheet" href="/studio.css"><link rel="stylesheet" href="/research.css"><link rel="stylesheet" href="/insights.css">
 <link rel="stylesheet" href="/hub.css">
-<script defer src="/draw.js"></script><script defer src="/ui.js"></script><script defer src="/studio.js"></script><script defer src="/research.js"></script><script defer src="/projection.js"></script><script defer src="/model_views.js"></script><script defer src="/insights.js"></script><script defer src="/hub.js"></script><script defer src="/updates.js"></script></head>
+<script defer src="/draw.js"></script><script defer src="/ui.js"></script><script defer src="/studio.js"></script><script defer src="/research.js"></script><script defer src="/projection.js"></script><script defer src="/model_views.js"></script><script defer src="/insights.js"></script><script defer src="/hub.js"></script><script defer src="/updates.js"></script><link rel="stylesheet" href="/simplex.css"><script defer src="/simplex.js"></script></head>
 <body>
 <header><div class="bar"><div class="brand"><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><path fill="#80eff0" d="M18 1 34 10 18 19 2 10Z"/><path fill="#6385ff" d="M2 14 16 22V35L2 27Z"/><path fill="#39c7cb" d="M20 22 34 14V27L20 35Z"/><path d="M9 10 18 5 27 10 18 15Z" fill="#162745"/></svg>OptiScope</div>
-<nav class="bar"><span class="active">求解工作台</span><button id="browse" data-icon="grid">算例库</button><button id="hubOpen" hidden data-icon="sliders">求解器管理</button><button id="help" data-icon="book">接入指南</button></nav>
+<nav class="bar"><span class="active">求解工作台</span><button id="simplexOpen">单纯形法</button><button id="browse" data-icon="grid">算例库</button><button id="hubOpen" hidden data-icon="sliders">求解器管理</button><button id="help" data-icon="book">接入指南</button></nav>
 <div class="grow"></div><button class="local" id="machine" title="查看本机求解环境">本地运行</button><button id="load" data-icon="upload" class="tint">导入模型</button><button id="save" data-icon="download" disabled>导出回放</button></div></header>
 <div id="updateNotice" role="status" hidden>
  <strong id="releaseLabel"></strong>
@@ -21,6 +21,55 @@
  <progress id="installMeter" max="100" value="0" aria-label="更新进度"></progress>
  <small>新版启动成功后自动切换。原文件和配置将保留，请勿关闭窗口。</small>
  <button id="installClose" hidden>返回工作台</button>
+</dialog>
+<dialog id="simplexLab" aria-labelledby="sxTitle">
+ <div class="sxHead bar">
+  <div class="sxMark"><svg width="25" height="25" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 3v19h19M5 16l7-9 9 6-4 8H5z" fill="#25b79b33"/><path d="M5 21l7-14 9 6" stroke="#ffe49d"/><circle cx="12" cy="7" r="2.4" fill="white"/></svg></div>
+  <div><h2 id="sxTitle">单纯形法与图解法</h2><small>HiGHS · 原始单纯形法</small></div>
+  <span class="grow"></span><button id="sxCurrent">载入当前 LP</button><button id="sxSave" disabled>导出推演</button>
+  <button class="close" aria-label="关闭单纯形教学">×</button>
+ </div>
+ <div class="sxGrid">
+  <section class="sxCard sxEditor">
+   <div class="sxTop"><h3>线性规划模型</h3><select id="sxDemo" aria-label="选择示例"><option value="">选择例题</option><option value="basic">生产组合</option><option value="phase">两阶段法</option><option value="equal">等式约束</option><option value="multi">三变量</option><option value="none">不可行</option><option value="open">无界</option></select></div>
+   <div class="sxInputs">
+    <div class="sxPair"><label>优化方向<select id="sxSense"><option value="max">最大化</option><option value="min">最小化</option></select></label><label>变量数<input id="sxN" type="number" value="2" min="2" max="12"></label></div>
+    <label>目标函数 Z<input type="text" id="sxObj" spellcheck="false" placeholder="3x1 + 5x2"></label>
+    <div class="sxTop"><label for="sxCount">约束条数</label><input id="sxCount" type="number" min="1" max="40" value="3"></div>
+    <div id="sxRows"></div>
+    <button id="sxAdd">＋ 添加约束</button>
+    <small id="sxDomain"></small>
+    <small>可输入 ≤、≥、= 或 &lt;=、&gt;=，支持分数与小数。前两变量也可用 x、y。</small>
+    <label>演示限时（秒）<input type="number" id="sxTime" min="1" max="120" step="1" value="15"></label>
+    <div id="sxError" role="alert" hidden></div>
+    <button class="primary" id="sxSolve">求解并展示步骤</button>
+   </div>
+  </section>
+  <div class="sxWorkspace">
+   <div class="sxStats" id="sxStats" aria-live="polite"></div>
+   <div class="sxViews">
+    <section class="sxCard sxPicture">
+     <div class="sxTop"><h3 id="sxGraphTitle">图解法</h3><div class="sxTools"><button id="sxMinus" aria-label="缩小">−</button><button id="sxReset">复位</button><button id="sxPlus" aria-label="放大">＋</button></div></div>
+     <div id="sxAxes" hidden><select id="sxAxisX" aria-label="横轴变量"></select> × <select id="sxAxisY" aria-label="纵轴变量"></select></div>
+     <svg id="sxGraph" viewBox="0 0 430 332" role="img" aria-label="可行域、当前基解和单纯形路径"></svg>
+     <div id="sxLegend"><span>可行域</span><span>目标等值线</span><span>当前点</span><span>下一步</span></div>
+     <div id="sxPoint"></div>
+     <details id="sxGeo"><summary id="sxGeoLabel"></summary><div id="sxGeoList"></div></details>
+    </section>
+    <section class="sxCard sxBoard">
+     <div class="sxTop"><h3>单纯形表</h3><div class="sxTools"><button id="sxFraction" aria-pressed="false">分数</button><button id="sxFull" title="展开单纯形表">展开</button></div></div>
+     <div class="sxScroll" tabindex="0" id="sxTable"></div>
+     <div id="sxWhy" aria-live="polite"></div>
+     <details><summary>标准化与行变换</summary><div id="sxAlgebra"></div></details>
+    </section>
+   </div>
+   <div class="sxCard sxPlayer">
+    <div class="sxTop"><strong id="sxStep">等待求解</strong><div class="sxTools"><button id="sxPrev">上一步</button><button id="sxPlay" class="primary">播放</button><button id="sxNext">下一步</button><button id="sxEnd">结论</button></div></div>
+    <input type="range" id="sxRange" aria-label="单纯形法步骤" min="0" value="0" max="0">
+    <div id="sxSteps"></div>
+   </div>
+  </div>
+ </div>
 </dialog>
 <dialog id="machineInfo">
  <form method="dialog" class="bar"><h2>本机求解环境</h2><span class="grow"></span><button class="close" aria-label="关闭">×</button></form>

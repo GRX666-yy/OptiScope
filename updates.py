@@ -8,7 +8,7 @@ import time
 import tempfile
 import urllib.request
 
-VERSION = '1.6.0'
+VERSION = '1.7.0'
 URL = 'https://api.github.com/repos/GRX666-yy/OptiScope/releases/latest'
 HOME = Path(os.environ.get('OPTISCOPE_DESKTOP_DATA') or
             Path(os.environ.get('LOCALAPPDATA', Path.home()))/'OptiScope')
