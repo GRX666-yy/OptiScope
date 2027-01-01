@@ -65,3 +65,49 @@ class SimplexTest(unittest.TestCase):
     def test_worker(self):
         result=json.loads(app.execute({'_simplex':dict(n=2,sense='max',objective='x+y',rows=['x+y<=5'])}))
         self.assertEqual(result['frames'][-1]['z'],5)
+
+    def test_manual(self):
+        base=dict(n=2,sense='max',objective='3x+5y',rows=['x<=4','y<=6','3x+2y<=18'])
+        for method in ['primal','dual']:
+            result=app.solve(dict(_simplex=dict(base,method=method)))
+            for i,f in enumerate(result['frames']):
+                for row,col in f['choices']:
+                    alt=app.solve(dict(_simplex=dict(base,method=method,pivots=[[i,row,col]])))
+                    self.assertTrue(alt['frames'][i]['manual'])
+                    self.assertEqual(alt['frames'][i+1]['basis'][row],col)
+                    self.assertAlmostEqual(alt['frames'][-1]['z'],36)
+            for wrong in [[[0,2,0]],[[88,0,1]],[[0,-1,1]],[[0,1,1],[0,1,1]]]:
+                with self.assertRaises(ValueError):
+                    app.solve(dict(_simplex=dict(base,method=method,pivots=wrong)))
+
+    def test_prices(self):
+        for method in ['primal','dual']:
+            def lp(k):
+                return app.solve(dict(_simplex=dict(n=2,method=method,sense='max',objective='3x+5y+4',
+                                 rows=['x<=4','y<='+str(k),'3x+2y<=18'])))
+            res=lp(6)['sensitivity']
+            self.assertEqual(res['rhs'][1]['limits'],[3,9])
+            self.assertEqual(res['objective'][0]['limits'],[0,7.5])
+            self.assertEqual(res['objective'][1]['limits'],[2,None])
+            for k in [3,5,6.5,7,9]:
+                self.assertAlmostEqual(lp(k)['frames'][-1]['z'],40+res['rhs'][1]['price']*(k-6))
+            self.assertNotAlmostEqual(lp(10)['frames'][-1]['z'],52)
+            json.dumps(res,allow_nan=False)
+        self.assertIsNone(run(['x=2','2x=4'],'x')['sensitivity']['rhs'])
+
+    def test_dual(self):
+        def dual(rows,c='2x+3y'):
+            return app.solve(dict(_simplex=dict(n=2,sense='min',method='dual',objective=c,rows=rows)))
+        for rows in [['x+y>=3','2x+y>=4'],['-x-y<=-3','2x+y>=4'],['x+y=3','2x+y>=4']]:
+            r=dual(rows)
+            self.assertEqual(r['frames'][-1]['z'],6)
+            self.assertEqual(r['sensitivity']['rhs'][0]['price'],-2 if rows[0].startswith('-') else 2)
+            for f in r['frames'][:-1]:
+                self.assertTrue(f['dual'])
+                self.assertLessEqual(max(f['reduced']),1e-8)
+                self.assertLess(f['pivot'],0)
+                self.assertLess(f['table'][f['row']][-1],0)
+                self.assertEqual(f['ratios'][f['col']],min(x for x in f['ratios'] if x is not None))
+        self.assertEqual(dual(['x>=4','x<=2'])['status'],'不可行')
+        self.assertEqual(dual(['x>=2'],'-x')['status'],'无界')
+        self.assertEqual(dual(['x>=2'],'-x')['frames'][-1]['dual'],False)

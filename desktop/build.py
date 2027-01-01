@@ -1,4 +1,4 @@
-"""Build separate Windows workspace and redistributable launchers."""
+"""Build a single Windows launcher shared by the desktop and ZIP."""
 import hashlib
 import json
 import os
@@ -13,7 +13,6 @@ from PIL import Image, ImageDraw
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT/'desktop'
 CACHE = ROOT/'.run'/'desktop'
-LOCAL = ROOT/'release'/'OptiScope-Local'
 DIST = ROOT/'release'/'OptiScope'
 ASSETS = {
     'webview2.zip': ('https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.2903.40/microsoft.web.webview2.1.0.2903.40.nupkg',
@@ -52,6 +51,7 @@ def icon():
 
 
 def launcher():
+    DIST.mkdir(exist_ok=True,parents=True)
     icon()
     with asset('webview2.zip') as sdk:
         files = {'LICENSE.txt':'WebView2-LICENSE.txt', 'NOTICE.txt':'WebView2-NOTICE.txt'}
@@ -62,14 +62,11 @@ def launcher():
             (CACHE/name).write_bytes(sdk.read(key))
     csc = Path(os.environ['WINDIR'])/'Microsoft.NET'/'Framework64'/'v4.0.30319'/'csc.exe'
     subprocess.run([csc,'/nologo','/target:winexe','/optimize+','/platform:x64','/codepage:65001',
-                    '/win32icon:desktop.ico','/out:OptiScope.exe','/r:Microsoft.Web.WebView2.Core.dll',
+                    '/win32icon:desktop.ico','/out:'+str(DIST/'OptiScope.exe'),'/r:Microsoft.Web.WebView2.Core.dll',
                     '/r:Microsoft.Web.WebView2.WinForms.dll', '/r:System.Web.Extensions.dll',SRC/'OptiScope.cs', SRC/'Upgrade.cs'],cwd=CACHE,check=True)
     names=[*files.values(),'OptiScope.exe']
-    for target in (LOCAL,DIST):
-        target.mkdir(exist_ok=True,parents=True)
-        for name in names:
-            shutil.copyfile(CACHE/name,target/name)
-    (LOCAL/'workspace.txt').write_text('../..',encoding='utf8')
+    for name in files.values():
+        shutil.copyfile(CACHE/name,DIST/name)
     return names
 
 

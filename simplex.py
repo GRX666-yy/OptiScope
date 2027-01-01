@@ -1,4 +1,4 @@
-"""Classroom LPs. HiGHS performs the primal pivots, one iteration per call."""
+"""Classroom LPs. HiGHS drives automatic primal pivots and verifies both methods."""
 import ast
 import math
 import re
@@ -113,18 +113,18 @@ def standard(d):
     return np.column_stack([a,*extra]),b,names,basis,art,signs
 
 
-def state(a,b,basis,c,names,d,phase):
+def state(a,b,basis,c,names,d,phase,dual=False):
     m=len(b)
     tab=np.linalg.solve(a[:,basis],np.column_stack((a,b))) if m else np.empty((0,len(c)+1))
     tab[np.abs(tab)<1e-10]=0
     x=np.zeros(len(c))
     x[basis]=tab[:,-1]
-    if x.min() < -1e-6 or not np.isfinite(tab).all():
+    if (not dual and x.min() < -1e-6) or not np.isfinite(tab).all():
         raise ValueError('基矩阵数值不稳定，请调整输入量纲')
     rc=c-c[basis]@tab[:,:-1]
     rc[np.abs(rc)<1e-10]=0
     point=x[:len(d['variables'])]
-    return dict(phase=phase,names=names,basis=basis.copy(),table=tab.tolist(),cost=c.tolist(),
+    return dict(dual=dual,phase=phase,names=names,basis=basis.copy(),table=tab.tolist(),cost=c.tolist(),
                 reduced=rc.tolist(),x=point.tolist(),z=float(point@d['objective']+d['offset']),
                 aux=float(-c@x) if phase==1 else 0.,action='optimal')
 
@@ -136,7 +136,127 @@ def pivot(frame,row,col,cleanup=False):
                  ratios=[] if cleanup else ratios,pivot=t[row][col])
 
 
-def phase_run(a,b,basis,c,names,d,phase,frames,deadline):
+
+def choices(f):
+    """All valid textbook pivots, including minimum-ratio ties."""
+    t,rc=f['table'],f['reduced']
+    result=[]
+    dual=f.get('dual')
+    for k,val in enumerate([r[-1] for r in t] if dual else rc):
+        if dual:
+            if val>=-EPS: continue
+            ratios=[max(0.,-r)/(-v) if v < -1e-10 and j not in f['basis'] else None
+                    for j,(v,r) in enumerate(zip(t[k],rc))]
+        else:
+            if val<=EPS or k in f['basis']: continue
+            ratios=[max(r[-1],0)/r[k] if r[k]>1e-10 else None for r in t]
+        best=min((v for v in ratios if v is not None),default=None)
+        for i,v in enumerate(ratios):
+            if v is not None and math.isclose(v,best,rel_tol=1e-12,abs_tol=1e-12):
+                result.append([k,i] if dual else [i,k])
+    f['choices']=result
+
+
+def pick(f,frames,manual):
+    choices(f)
+    selected=manual.pop(len(frames)-1,None)
+    if selected is not None:
+        if selected not in f['choices']:
+            raise ValueError('所选主元不符合当前检验数和最小比值规则')
+        f['manual']=True
+    return selected
+
+
+def dual_start(d,deadline):
+    # Standardize to <=. Equalities are two opposite rows. The auxiliary
+    # RHS of ones admits x=0 and preserves the original reduced costs.
+    rows=[]
+    for i,(row,op,rhs) in enumerate(d['constraints']):
+        for sign in ([1,-1] if op=='=' else [1] if op=='<=' else [-1]):
+            rows.append((i,sign,np.array(row)*sign,rhs*sign))
+    m,n=len(rows),len(d['variables'])
+    a=np.column_stack(([r[2] for r in rows],np.eye(m)))
+    b=np.array([r[3] for r in rows])
+    names=[v[0] for v in d['variables']]+[('s' if s==1 else 'u')+str(i+1) for i,s,_,_ in rows]
+    c=np.zeros(n+m)
+    c[:n]=np.array(d['objective'])*(1 if d['sense']=='max' else -1)
+    basis=list(range(n,n+m))
+    if max(c)>EPS:
+        h=model()
+        h.setOptionValue('presolve','off')
+        h.setOptionValue('solver','simplex')
+        h.setOptionValue('simplex_strategy',1)
+        h.setOptionValue('time_limit',max(.001,deadline-perf_counter()))
+        x=h.addVariables(n,lb=0,obj=c[:n].tolist())
+        h.changeObjectiveSense(MAX)
+        for r in a:
+            h.addConstr(h.qsum(float(v)*x[j] for j,v in enumerate(r[:n]) if v)<=1.)
+        h.run()
+        if h.getModelStatus()==S.kUnbounded:
+            return None
+        if h.getModelStatus()!=S.kOptimal:
+            raise ValueError('未能建立对偶可行基，请调整系数或限时')
+        _,indices=h.getBasicVariables()
+        basis=[int(j) if j>=0 else n-1-int(j) for j in indices]
+    return a,b,basis,c,names,[(i,s) for i,s,_,_ in rows]
+
+
+def dual_run(a,b,basis,c,names,d,frames,deadline,manual):
+    # Expose every textbook dual ratio, then verify against native HiGHS.
+    visited=set()
+    while True:
+        if len(frames)>=MAX_FRAMES or perf_counter()>=deadline or tuple(basis) in visited:
+            raise ValueError('对偶换基重复或超限，请改选主元或调整限时')
+        visited.add(tuple(basis))
+        f=state(a,b,basis,c,names,d,2,dual=True)
+        if max(f['reduced'])>EPS:
+            raise ValueError('对偶基数值不稳定，请调整量纲')
+        frames.append(f)
+        selected=pick(f,frames,manual)
+        bad=[i for i,r in enumerate(f['table']) if r[-1]<-EPS]
+        if not bad:
+            return '最优'
+        # Bland tie-breaking prevents cycling in degenerate examples.
+        i=selected[0] if selected else min(bad,key=basis.__getitem__)
+        r=f['table'][i]
+        ratios=[max(0.,-v)/(-r[j]) if r[j]<-1e-10 and j not in basis else None
+                for j,v in enumerate(f['reduced'])]
+        candidates=[j for k,j in f['choices'] if k==i]
+        if not candidates:
+            f.update(action='infeasible',row=i)
+            return '不可行'
+        j=selected[1] if selected else min(candidates)
+        f.update(action='pivot',row=i,col=j,ratios=ratios,pivot=r[j])
+        basis[i]=j
+
+
+def sensitivity(d,a,basis,c,f,mapping):
+    """Single-parameter intervals for this basis in the input coordinates."""
+    inv=np.linalg.inv(a[:,basis])
+    direction=1 if d['sense']=='max' else -1
+    xb=np.array([r[-1] for r in f['table']])
+    rc=np.array(f['reduced'])
+    keep=[i for i in range(len(c)) if i not in basis]
+    def interval(value,slack,slope):
+        # slack + slope * delta >= 0
+        limits=[(-max(float(r),0.)/float(k),k) for r,k in zip(slack,slope) if abs(k)>1e-12]
+        lo=max((value+t for t,k in limits if k>0),default=None)
+        hi=min((value+t for t,k in limits if k<0),default=None)
+        return [lo,hi]
+    obj=[]
+    for j,w in enumerate(d['objective']):
+        unit=np.eye(len(c))[j]
+        slope=direction*(unit-unit[basis]@inv@a)
+        obj.append(dict(value=w,reduced=float(direction*rc[j]),limits=interval(w,-rc[keep],-slope[keep])))
+    rhs=[]
+    for i,(r,op,v) in enumerate(d['constraints']):
+        delta=inv@np.array([sign if k==i else 0 for k,sign in mapping])
+        slack=(v-np.dot(r,f['x']))*(-1 if op=='>=' else 1)
+        rhs.append(dict(value=v,slack=float(slack),price=float(direction*c[basis]@delta),
+                        limits=interval(v,xb,delta)))
+    return dict(objective=obj,rhs=rhs,degenerate=bool(np.any(xb<EPS)))
+
+def phase_run(a,b,basis,c,names,d,phase,frames,deadline,manual):
     h=model()
     for k,v in dict(presolve='off',solver='simplex',simplex_strategy=4,
                     simplex_iteration_limit=1,simplex_scale_strategy=0,
@@ -161,6 +281,15 @@ def phase_run(a,b,basis,c,names,d,phase,frames,deadline):
         visited.add(tuple(basis))
         f=state(a,b,basis,c,names,d,phase)
         frames.append(f)
+        selected=pick(f,frames,manual)
+        if selected:
+            i,j=selected
+            pivot(f,i,j)
+            basis[i]=j
+            bs.col_status=[B.kBasic if k in basis else B.kLower for k in range(len(c))]
+            if h.setBasis(bs)!=hs.HighsStatus.kOk:
+                raise ValueError('无法载入手动选择的基')
+            continue
         h.setOptionValue('time_limit',max(0.,deadline-perf_counter()))
         h.run()
         status=h.getModelStatus()
@@ -202,17 +331,36 @@ def solve(form,budget=15000):
     a,b,names,basis,art,signs=standard(d)
     frames=[]
     n=len(d['variables'])
+    method=form.get('method','primal')
+    if method not in ('primal','dual'):
+        raise ValueError('请选择原始或对偶单纯形法')
+    picks=form.get('pivots',[])
+    if not isinstance(picks,list) or len(picks)>MAX_FRAMES or any(
+            not isinstance(p,list) or len(p)!=3 or any(type(v)!=int or v<0 for v in p) for p in picks):
+        raise ValueError('主元序列格式错误')
+    manual={p[0]:p[1:] for p in picks}
+    if len(manual)!=len(picks):
+        raise ValueError('同一步仅能选一次主元')
     status=None
-    if art:
+    note=''
+    alive=list(range(len(b)))
+    dual=dual_start(d,deadline) if method=='dual' else None
+    if dual:
+        a,b,basis,c,names,mapping=dual
+        signs=['<=']*len(b)
+        note=('HiGHS 先用全 1 右端建立对偶可行基，再恢复原右端。' if max(c)>EPS else '从对偶可行的松弛基开始。')
+        status=dual_run(a,b,basis,c,names,d,frames,deadline,manual)
+    elif method=='dual':
+        note='没有对偶可行基，已转用原始法区分无界和不可行。'
+    if not status and art:
         c=np.array([-1. if j in art else 0. for j in range(len(names))])
-        phase_run(a,b,basis,c,names,d,1,frames,deadline)
+        phase_run(a,b,basis,c,names,d,1,frames,deadline,manual)
         if frames[-1]['aux']>EPS:
             frames[-1]['action']='infeasible'
             status='不可行'
         else:
             # At zero auxiliary cost, replace zero basic artificials, or remove
             # a redundant equation using the original unit column as witness.
-            alive=list(range(len(b)))
             while any(j in art for j in basis):
                 f=frames[-1]
                 i=next(i for i,j in enumerate(basis) if j in art)
@@ -237,17 +385,25 @@ def solve(form,budget=15000):
     if not status:
         c=np.zeros(len(names))
         c[:n]=np.array(d['objective'])*(1 if d['sense']=='max' else -1)
-        status=phase_run(a,b,basis,c,names,d,2,frames,deadline)
+        status=phase_run(a,b,basis,c,names,d,2,frames,deadline,manual)
+        mapping=[(i,-1 if d['constraints'][i][2]<0 else 1) for i in alive]
+    if manual:
+        raise ValueError('所选步骤不存在或不能手动换基')
     # Independent solve in original coordinates, including the objective offset.
     check,_=build(d)
     check.setOptionValue('solver','simplex')
     check.setOptionValue('presolve','off')
-    check.setOptionValue('simplex_strategy',4)
+    check.setOptionValue('simplex_strategy',1 if dual else 4)
     check.setOptionValue('time_limit',max(.001,deadline-perf_counter()))
     check.run()
     if check.getModelStatus()!={'最优':S.kOptimal,'无界':S.kUnbounded,'不可行':S.kInfeasible}[status]:
         raise ValueError('原模型与标准形式未能通过交叉验证，请检查系数或增加限时')
     if status=='最优' and not math.isclose(check.getObjectiveValue(),frames[-1]['z'],rel_tol=1e-7,abs_tol=1e-7):
         raise ValueError('目标值复核失败，请调整系数')
-    return dict(model=d,frames=frames,status=status,signs=signs,elapsed=perf_counter()-start,
-                engine='HiGHS · 原始单纯形法',pivots=sum(f['action'] in ('pivot','cleanup') for f in frames))
+    info=None
+    if status=='最优':
+        info=sensitivity(d,a,basis,c,frames[-1],mapping)
+        if len(alive)<len(d['constraints']):
+            info['rhs']=None
+    return dict(model=d,sensitivity=info,note=note,frames=frames,status=status,signs=signs,elapsed=perf_counter()-start,
+                engine='对偶单纯形法 · HiGHS 复核' if dual else 'HiGHS · 原始单纯形法',pivots=sum(f['action'] in ('pivot','cleanup') for f in frames))

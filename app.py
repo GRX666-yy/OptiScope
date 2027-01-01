@@ -1,4 +1,4 @@
-"""Local-only replay server. Native libraries run in a short-lived worker."""
+"""Local-only replay server. Small classroom LPs stay warm. Other jobs use isolated workers."""
 import base64
 import json
 import subprocess
@@ -234,13 +234,15 @@ class Server(BaseHTTPRequestHandler):
 
     def do_POST(self):
         host=f'127.0.0.1:{self.server.server_port}'
-        if (self.path not in ('/solve','/stream','/project','/updates') or self.headers.get('Host')!=host or
+        if (self.path not in ('/simplex','/solve','/stream','/project','/updates') or self.headers.get('Host')!=host or
             self.headers.get('Origin','http://'+host)!='http://'+host or
             self.headers.get_content_type()!='application/json'):
             return self.send(b'{}',code=403)
         size=int(self.headers.get('Content-Length',0))
         if not 0<size<=24*1024**2:
             return self.send(b'{"error":"24 MB limit"}',code=413)
+        if self.path=='/simplex' and size>256*1024:
+            return self.send(b'{"error":"256 KB limit"}',code=413)
         payload=self.rfile.read(size)
         stream=self.path=='/stream'
         def relay(line):
@@ -256,6 +258,11 @@ class Server(BaseHTTPRequestHandler):
             relay(b'{"start":true}')
         try:
             request=json.loads(payload)
+            if self.path=='/simplex':
+                from simplex import solve as classroom
+                with slots:
+                    result=classroom(request['_simplex'],request.get('budget_ms',15000))
+                return self.send(json.dumps(result,allow_nan=False).encode())
             if self.path=='/updates':
                 from updates import handle
                 return self.send(json.dumps(handle(request)).encode())
@@ -284,6 +291,11 @@ if __name__=='__main__':
     elif '--desktop' in sys.argv:
         os.environ["OPTISCOPE_DESKTOP"]="1"
         import solver_hub
+        # Load native numerical libraries before the desktop stdin reader starts.
+        try:
+            import simplex
+        except ImportError:
+            pass
         with ThreadingHTTPServer(('127.0.0.1',0),Server) as server:
             print('http://127.0.0.1:'+str(server.server_port)+'/',flush=True)
             threading.Thread(target=solver_hub.control,daemon=True).start()

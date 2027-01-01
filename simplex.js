@@ -41,7 +41,7 @@ function error(t=''){
 }
 function pause(){clearInterval(playing);playing=0;el('Play').textContent='播放'}
 function invalidate(){
- pause();dirty=true;job++;el('Solve').disabled=false;el('Solve').textContent='求解并展示步骤'
+ pause();discard();dirty=true;job++;el('Solve').disabled=false;el('Solve').textContent='求解并展示步骤'
  workspace.classList.add('dirty')
  workspace.inert=true;el('Save').disabled=true
  el('Step').textContent='输入已修改，请重新求解'
@@ -94,7 +94,9 @@ el('Count').onchange=()=>{
 el('Add').onclick=()=>{rows([...lines(),'']);invalidate();el('Rows').lastChild.querySelector('input').focus()}
 el('Demo').onchange=()=>{
  if(!el('Demo').value)return
- load(demos[el('Demo').value]);el('Demo').value='';solve()
+ const dual=el('Demo').value==='dual'
+ el('Method').value=dual?'dual':'primal'
+ load(demos[dual?'phase':el('Demo').value]);el('Demo').value='';solve()
 }
 el('Current').onclick=()=>{
  const d=request?.model
@@ -111,41 +113,92 @@ el('Current').onclick=()=>{
 }
 window.simplexDraft=()=>el('Rows').childElementCount?{...form(),seconds:el('Time').value}:null
 window.simplexRestore=s=>{
- if(s){load([s.n,s.sense,s.objective,...s.rows]);el('Time').value=s.seconds;error('已恢复上次输入，请点击求解。')}
+ if(s){el("Method").value=s.method||"primal";load([s.n,s.sense,s.objective,...s.rows]);el('Time').value=s.seconds;error('已恢复上次输入，请点击求解。')}
 }
 function form(){
- return {n:+el('N').value,sense:el('Sense').value,objective:el('Obj').value,rows:lines()}
+ return {method:engine(),n:+el('N').value,sense:el('Sense').value,objective:el('Obj').value,rows:lines()}
 }
-async function solve(){
+let manual=false,picks=[],pending=null,streaming=false,view=null,restore=null
+const engine=()=>el('Method').value
+const hint=t=>el('Live').textContent=t
+function discard(){
+ pending=drag=restore=null
+ el("Graph").classList.remove("moving")
+ el('Revert').disabled=true
+ hint('')
+}
+async function fetchLP(input,seconds){
+ const response=await fetch('/simplex',{method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({_simplex:input,budget_ms:seconds*1000})})
+ const r=await response.json()
+ if(r.error)throw Error(r.error.replace(/^\w+ · /,''))
+ return r
+}
+function install(r,index,reset){
+ data=r;dirty=false
+ workspace.classList.remove('dirty');workspace.inert=false;el('Save').disabled=false
+ el('Axes').hidden=r.model.variables.length===2
+ if(reset){
+  for(const [axis,i] of [['AxisX',0],['AxisY',1]]){
+   el(axis).replaceChildren(...r.model.variables.map(([v],j)=>new Option(name(v),j)))
+   el(axis).value=i
+  }
+  scale=1;shift=[0,0]
+ }
+ el('Range').max=r.frames.length-1
+ el('Engine').textContent=r.engine
+ paint(Math.min(index,r.frames.length-1))
+}
+async function solve(selected=[],index=0,reset=true){
  pause();error()
  const input=form(),seconds=el('Time').valueAsNumber
  if(!Number.isInteger(seconds)||seconds<1||seconds>120)return error('演示限时为 1–120 秒')
  const id=++job
+ if(reset)discard()
  el('Solve').disabled=true
  el('Solve').textContent='正在逐步求解…'
  try{
-  const response=await fetch('/solve',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({_simplex:input,budget_ms:seconds*1000})})
-  const r=await response.json()
+  const r=await fetchLP({...input,pivots:selected},seconds)
   if(id!==job)return
-  if(r.error)throw Error(r.error.replace(/^\w+ · /,''))
-  data=r;dirty=false
-  workspace.classList.remove('dirty');workspace.inert=false;el('Save').disabled=false
-  el('Axes').hidden=input.n===2
-  for(const [axis,i] of [['AxisX',0],['AxisY',1]]){
-   el(axis).replaceChildren(...data.model.variables.map(([v],j)=>new Option(name(v),j)))
-   el(axis).value=i
-  }
-  el('Range').max=data.frames.length-1
-  scale=1;shift=[0,0];paint(0)
-  if(innerWidth<=890)workspace.scrollIntoView({block:'nearest'})
+  picks=selected
+  install(r,index,reset)
+  if(reset&&innerWidth<=890)workspace.scrollIntoView({block:'nearest'})
  }catch(e){if(id===job)error(e.message)}
  finally{
   if(id===job){el('Solve').disabled=false;el('Solve').textContent='求解并展示步骤'}
  }
 }
-el('Solve').onclick=solve
-el('Save').onclick=()=>download({input:form(),...data},'OptiScope-simplex')
+el('Solve').onclick=()=>solve()
+el('Method').onchange=()=>{invalidate();solve()}
+el('Manual').onclick=()=>{
+ pause();manual=!manual
+ el('Manual').setAttribute('aria-pressed',manual)
+ paint(step)
+}
+el('Undo').onclick=()=>{if(picks.length&&!streaming&&!pending&&!drag&&!el('Solve').disabled)solve(picks.slice(0,-1),picks.at(-1)[0],false)}
+el('Revert').onclick=()=>{
+ if(!restore||el('Solve').disabled)return
+ job++;pending=drag=null;pause();error()
+ const old=restore
+ rows(old.rows);picks=old.picks
+ discard();install(old.data,old.step,false)
+}
+el('Save').onclick=()=>download({input:{...form(),pivots:picks},...data},'OptiScope-simplex')
+function report(){
+ const info=data.sensitivity
+ el('SensTitle').textContent='灵敏度分析 · '+(info?'最终最优基':'无最优基')
+ if(!info){el('SensBody').textContent='仅在找到有限最优解后显示允许范围。';return}
+ const block=(a,label,headers,values)=>'<div class="sxReport"><table><thead><tr><th>'+headers.join('</th><th>')+'</th></tr></thead><tbody>'+
+ a.map((r,i)=>{
+  const [l,h]=r.limits
+  return '<tr><th>'+label(i)+'</th>'+values.map(k=>'<td>'+num(r[k])+'</td>').join('')+
+   '<td>'+(l==null?'−∞':num(l))+'</td><td>'+(h==null?'+∞':num(h))+'</td></tr>'
+ }).join('')+'</tbody></table></div>'
+ el('SensBody').innerHTML='<p>每次只改一个参数。区间内当前基仍最优，右端增加 1 单位时，目标值按影子价格变化。'+
+  (info.degenerate?'当前基退化，区间可能很窄，其他最优基可给出不同价格。':'')+'</p>'+
+  (info.rhs?block(info.rhs,i=>'C'+(i+1),['约束','右端','余量','影子价格','下限','上限'],['value','slack','price']):'<p>消去了冗余等式，右端可能联动，暂不报告独立价格和区间。</p>')+
+  block(info.objective,i=>name('x'+(i+1)),['变量','目标系数','检验数','下限','上限'],['value','reduced'])
+}
 document.getElementById('simplexOpen').onclick=()=>{
  stop();dlg.showModal()
  if(!data&&!el('Rows').childElementCount){load(demos.basic);solve()}
@@ -180,9 +233,9 @@ function paint(i){
  const {model:d,frames:all,status}=data,f=all[i],end=all.at(-1),last=i===all.length-1
  const stat=(label,value)=>'<div><small>'+label+'</small><b>'+value+'</b></div>'
  el('Stats').innerHTML=stat(f.phase===1?'人工变量总和 W':'当前目标值 Z',num(f.phase===1?f.aux:f.z))+
-  stat(f.phase===1&&f.aux>1e-8?'辅助问题的当前点':'当前解',list(f.x))+
+  stat(f.dual&&f.action!=='optimal'?'基解 · 原始不可行':f.phase===1&&f.aux>1e-8?'辅助问题的当前点':'当前解',list(f.x))+
   stat('最终结果 · '+data.pivots+' 次换基',status==='最优'?'Z* = '+num(end.z)+'　x* = '+list(end.x):status==='不可行'?'原问题不可行':'目标函数无界')
- el('Step').textContent=(f.phase===1?'阶段 I · 寻找可行解':'阶段 II · 优化目标')+'　'+(i+1)+' / '+all.length
+ el('Step').textContent=(f.dual?'对偶单纯形法':f.phase===1?'阶段 I · 寻找可行解':'阶段 II · 优化目标')+'　'+(i+1)+' / '+all.length
  el('Prev').disabled=!i;el('Next').disabled=el('End').disabled=last;el('Play').disabled=all.length<2
  el('Range').value=i
  el('Steps').replaceChildren(...all.map((a,j)=>{
@@ -194,14 +247,21 @@ function paint(i){
  }))
  const active=el('Steps').children[i]
  el('Steps').scrollLeft=Math.max(0,active.offsetLeft-el('Steps').children[0].offsetLeft-60)
+ el('Undo').disabled=!picks.length
  drawTable(f,all[i+1],d)
+ report()
  graph()
 }
 function drawTable(f,next,d){
  const {names,basis,table,reduced,cost,action,row,col}=f
- const normal=action==='pivot'
+ const normal=action==='pivot'&&!f.dual
  const v=j=>name(names[j]),rowName=i=>v(basis[i])
- const cell=(x,j,i,tag='td')=>'<'+tag+' class="'+(j===col?(i===row&&row!=null?'sxPivot':'sxEnter'):'')+'">'+x+'</'+tag+'>'
+ const cell=(x,j,i,tag='td')=>{
+  const allowed=manual&&i>=0&&f.choices?.some(([a,b])=>a===i&&b===j)
+  const cls=j===col?(i===row&&row!=null?'sxPivot':'sxEnter'):''
+  const title=v(j)+' 进基，'+(i>=0?rowName(i):'')+' 出基'
+  return '<'+tag+' class="'+cls+'">'+(allowed?'<button class="sxPick" data-pick="'+i+','+j+'" title="'+title+'" aria-label="'+title+'">'+x+'</button>':x)+'</'+tag+'>'
+ }
  const cells=(a,i,tag)=>a.map((x,j)=>cell(x,j,i,tag)).join('')
  const ratio=normal?'<th>比值 θ</th>':''
  let html='<table><thead><tr><th>基变量</th><th>Cᵦ</th>'+cells(names.map(name),-1,'th')+'<th>右端 b</th>'+ratio+'</tr></thead><tbody>'
@@ -210,15 +270,28 @@ function drawTable(f,next,d){
   html+='<tr class="'+(i===row?'sxLeave':'')+'"><th>'+rowName(i)+'</th><td>'+num(cost[basis[i]])+'</td>'+
    cells(r.slice(0,-1).map(num),i)+'<td>'+num(r.at(-1))+'</td>'+(normal?'<td class="sxRatio">'+num(f.ratios[i])+'</td>':'')+'</tr>'
  })
+ if(f.dual&&action==='pivot')html+='<tr><th>对偶比值</th><td></td>'+cells(f.ratios.map(num),-1)+'<td></td></tr>'
  el('Table').innerHTML=html+'</tbody><tfoot><tr><th title="检验数 Cⱼ − Zⱼ">Cⱼ − Zⱼ</th><th></th>'+cells(reduced.map(num),-1,'th')+
  '<th title="当前标准目标值">'+num(basis.reduce((s,j,i)=>s+cost[j]*table[i].at(-1),0))+'</th>'+(normal?'<th></th>':'')+'</tr></tfoot></table>'
+ for(const button of el('Table').querySelectorAll('[data-pick]'))button.onclick=()=>{
+  if(streaming||pending||drag||el('Solve').disabled)return
+  const [i,j]=button.dataset.pick.split(',').map(Number)
+  solve([...picks.filter(a=>a[0]<step),[step,i,j]],step+1,false)
+ }
+ el('Help').textContent=manual?(f.choices?.length?'点击描边数字选主元，共 '+f.choices.length+' 个合法选项。深绿色为当前路径。':'这一步没有可选主元，可回到上一步。'):''
  const scroll=el('Table'),p=scroll.querySelector('.sxPivot')
  scroll.scrollTop=p?Math.max(0,p.offsetTop-scroll.querySelector('table').offsetTop-scroll.clientHeight/2):0
  scroll.scrollLeft=p?Math.max(0,p.offsetLeft-scroll.querySelector('table').offsetLeft-scroll.clientWidth/2):0
  const why=[],algebra=[]
+ if(data.note)why.push(data.note)
+ if(f.manual)why.push('<b>本步由你选择</b>')
  if(f.phase===1)why.push('先最小化人工变量总和 W，表中最大化 −W。'+(f.aux>1e-8?'当前点还不满足原约束。':'已找到原问题的可行点。'))
  else if(d.sense==='min')why.push('原目标为最小化，表中按最大化 −Z 计算检验数。')
- if(normal){
+ if(f.dual&&action==='pivot'){
+  why.push('<b>① '+rowName(row)+' 出基</b>　右端 '+num(table[row].at(-1))+' 为负，需要恢复原始可行性。')
+  why.push('<b>② '+v(col)+' 进基</b>　只比较主行负系数。最小对偶比值为 '+num(reduced[col])+' ÷ ('+num(f.pivot)+') = '+num(f.ratios[col])+'。')
+  why.push('<b>③ 主元 '+num(f.pivot)+'</b>　换基后保持检验数非正，下一基解 '+list(next.x)+'。')
+ }else if(normal){
   why.push('<b>① '+v(col)+' 进基</b>　检验数 '+num(reduced[col])+' 为正，沿此方向可改进标准目标。')
   const theta=f.ratios[row]
   why.push('<b>② '+rowName(row)+' 出基</b>　只对进基列正系数计算比值。最小比值为 '+num(table[row].at(-1))+' ÷ '+num(f.pivot)+' = '+num(theta)+'。')
@@ -231,6 +304,8 @@ function drawTable(f,next,d){
   why.push('<b>进入阶段 II</b>　W = 0，删除人工变量列，用原目标重新计算检验数。')
  }else if(action==='unbounded'){
   why.push('<b>目标无界</b>　'+v(col)+' 的检验数为正，列中没有正系数限制步长。沿方向 '+list(f.ray)+' 可无限改进。')
+ }else if(action==='infeasible'&&f.dual){
+  why.push('<b>原问题不可行</b>　'+rowName(row)+' 所在行右端为负，却没有负系数可以换入。')
  }else if(action==='infeasible'){
   why.push('<b>原问题不可行</b>　W 的最小值为 '+num(f.aux)+'，人工变量无法全部降到 0。')
  }else{
@@ -239,11 +314,11 @@ function drawTable(f,next,d){
   if(reduced.some((x,j)=>x===0&&!basis.includes(j)))why.push('存在检验数为 0 的非基变量，可进一步检查是否有其他最优解。')
  }
  el('Why').innerHTML=why.join('<br>')
- algebra.push('s 为松弛变量，u 为剩余变量，a 为人工变量。右端为负时整行乘以 −1 并翻转不等号。')
+ algebra.push(f.dual?'约束统一为 ≤，等式拆为两个相反的不等式。s 和 u 为对应的松弛变量。下列为初始基行。':'s 为松弛变量，u 为剩余变量，a 为人工变量。右端为负时整行乘以 −1 并翻转不等号。')
  if(d.offset)algebra.push('单纯形表只计算变量项，原目标值已计入常数 '+num(d.offset)+'。')
  const first=data.frames[0]
- first.table.forEach((r,i)=>algebra.push('C'+(i+1)+'　'+format(r,first.names).replaceAll('*','')+' = '+num(r.at(-1))))
- if(normal||action==='cleanup'){
+ first.table.forEach((r,i)=>algebra.push((f.dual?'R':'C')+(i+1)+'　'+format(r,first.names).replaceAll('*','')+' = '+num(r.at(-1))))
+ if(action==='pivot'||action==='cleanup'){
   algebra.push('主行 R'+(row+1)+' ← R'+(row+1)+' ÷ ('+num(f.pivot)+')')
   table.forEach((r,k)=>{if(k!==row&&r[col])algebra.push('R'+(k+1)+' ← R'+(k+1)+' − ('+num(r[col])+') × 新主行')})
   algebra.push('检验数行 ← 检验数行 − ('+num(reduced[col])+') × 新主行')
@@ -278,8 +353,9 @@ function graph(){
  const points=data.frames.map(point)
  const max=k=>Math.max(0,...vertices.map(v=>v[k]),...points.map(v=>v[k]))
  const extent=k=>max(k)||Math.max(1,...a.filter(r=>r[k]).map(r=>Math.min(10000,Math.abs(r[2]/r[k]))))
- const X=extent(0)*1.22/scale,Y=extent(1)*1.22/scale
+ const X=drag?.X||extent(0)*1.22/scale,Y=drag?.Y||extent(1)*1.22/scale
  const L=49+shift[0],B=295+shift[1],W=359,H=266
+ view={X,Y,W,H}
  const tx=v=>L+v*W/X,ty=v=>B-v*H/Y
  const xy=p=>[tx(p[0]),ty(p[1])]
  const loX=(42-L)*X/W,hiX=(415-L)*X/W,loY=(B-301)*Y/H,hiY=(B-14)*Y/H
@@ -308,7 +384,7 @@ function graph(){
  const label=(u,v,t,c='#618095',anchor='middle')=>'<text x="'+u+'" y="'+v+'" fill="'+c+'" font-size="11" text-anchor="'+anchor+'">'+t+'</text>'
  const circle=(p,r,fill,extra='')=>'<circle cx="'+p[0]+'" cy="'+p[1]+'" r="'+r+'" fill="'+fill+'" '+extra+'/>'
  let svg='<defs><clipPath id="sxClip"><rect x="42" y="14" width="373" height="287"/></clipPath><marker id="sxArrow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#db741c"/></marker><marker id="sxGrad" markerWidth="5" markerHeight="5" refX="4.5" refY="2.5" orient="auto"><path d="M0 0L5 2.5L0 5Z" fill="#835bc4"/></marker></defs>'
- let s='',labels=''
+ let s='',labels='',handles=''
  const ticks=(lo,hi,count)=>{
   const base=(hi-lo)/count,k=10**Math.floor(Math.log10(base))
   const size=[1,2,2.5,5,10].find(d=>d*k>=base)*k
@@ -328,11 +404,15 @@ function graph(){
  a.forEach((r,i)=>{
   const q=cut(r),color=colors[i%colors.length]
   if(q.length<2)return
-  s+='<g><title>C'+(i+1)+'</title>'+line(q[0],q[1],color,1.4)+'</g>'
+  const t0=.2+(i%5)*.13
+  const h=q[0].map((v,j)=>v*(1-t0)+q[1][j]*t0)
+  s+='<g><title>C'+(i+1)+'</title>'+
+   line(q[0],q[1],color,drag?.i===i?3:1.6)+'</g>'
+  if(two)handles+='<g data-boundary="'+i+'"><title>C'+(i+1)+' · 拖动改变右端</title>'+line(q[0],q[1],'transparent',12)+circle(h,6,color,'stroke="white" stroke-width="2"')+'</g>'
   if(i<10){
-   const t=.14+(i%3)*.15
+   const t=t0
    const [u,v]=q[0].map((z,j)=>z*(1-t)+q[1][j]*t)
-   s+=label(u+6,v-5,'C'+(i+1),color,'start')
+   handles+=label(u+8,v-9,'C'+(i+1),color,'start')
   }
  })
  s+=line([L,14],[L,301],'#526d80',1.35)+line([42,B],[415,B],'#526d80',1.35)
@@ -397,6 +477,7 @@ function graph(){
   s+=circle(pt,28,'#fff','opacity=".88"')+line(pt,[pt[0]+nx/norm*21,pt[1]+ny/norm*21],'#835bc4',2.3,'marker-end="url(#sxGrad)"')
   s+=label(pt[0],90,'改进方向','#8158b7')
  }
+ s+=handles
  vertices.forEach((p,i)=>{
   s+=circle(xy(p),4,'white','stroke="#077b6f" stroke-width="2" data-v="'+i+'" tabindex="0" role="button" aria-label="顶点 '+list(p)+'"')
  })
@@ -404,8 +485,8 @@ function graph(){
  s+=label(here[0]+(here[0]>305?-12:12),here[1]+(here[1]<40?18:-11),list(point(f)),'#173e85',here[0]>305?'end':'start')
  el('Graph').innerHTML=svg+'<g clip-path="url(#sxClip)">'+s+'</g>'+labels+label(410,331,name('x'+(x+1)),'#253f62')+label(50,11,name('x'+(y+1)),'#253f62')
  el('GraphTitle').textContent=two?'图解法 · 二维可行域':'当前解的二维切片'
- const fixed=two?'':'其余变量固定于当前值。'
- el('Point').textContent=fixed+(vertices.length?'点击顶点查看目标值，滚轮缩放，拖动平移。':'当前范围没有可行点。')+
+ const fixed=two?'拖动彩色边界或圆柄可实时重算。':'其余变量固定于当前值。'
+ el('Point').textContent=fixed+(vertices.length?'点顶点查看，滚轮缩放，拖空白平移。':'当前范围没有可行点。')+
   (f.aux>1e-8?' 阶段 I 的辅助点可能在可行域外。':'')+(f.ray?' 目标可沿改进方向无限变化。':'')
  for(const node of el('Graph').querySelectorAll('[data-v]')){
   const p=vertices[+node.dataset.v]
@@ -428,15 +509,68 @@ for(const [a,b] of [['AxisX','AxisY'],['AxisY','AxisX']])el(a).onchange=()=>{
  el('Reset').click()
 }
 const svg=el('Graph')
-svg.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY<0?1.15:1/1.15)},{passive:false})
+svg.addEventListener('wheel',e=>{e.preventDefault();if(!drag)zoom(e.deltaY<0?1.15:1/1.15)},{passive:false})
+// Only one request at a time. Commit the input, tableau and graph together.
+async function flush(){
+ if(streaming||!pending)return
+ streaming=true
+ el('Save').disabled=true
+ try{
+  while(pending){
+   const {id,index,rhs,input}=pending
+   pending=null
+   try{
+    const r=await fetchLP(input,+el('Time').value)
+    if(id!==job)continue
+    el('Rows').querySelectorAll('input')[index].value=input.rows[index]
+    picks=[];error()
+    install(r,Infinity,false)
+    el('Revert').disabled=false
+    hint('C'+(index+1)+' 右端 '+num(rhs)+' · '+r.status+' · '+Math.round(1000*r.elapsed)+' ms')
+   }catch(e){if(id===job&&!pending)error(e.message)}
+  }
+ }finally{
+  streaming=false
+  el('Save').disabled=dirty
+ }
+}
+function coords(e){return new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse())}
 svg.onpointerdown=e=>{
- if(e.target.hasAttribute('data-v'))return
- drag=[e.clientX,e.clientY,...shift];svg.setPointerCapture(e.pointerId)
+ if(drag||!e.isPrimary||e.button!==0||e.target.hasAttribute('data-v')||el('Solve').disabled)return
+ pause()
+ const hit=e.target.closest('[data-boundary]')
+ const p=coords(e)
+ if(hit){
+  const i=+hit.dataset.boundary
+  const [r,op,b]=data.model.constraints[i]
+  const input=form()
+  if(!Number.isInteger(+el('Time').value)||+el('Time').value<1||+el('Time').value>120)return error('演示限时为 1–120 秒')
+  job++;pending=null
+  drag={...view,p,i,r,b,op,input,last:b,id:job,old:{data,rows:input.rows,picks,step}}
+  svg.classList.add('moving')
+ }else drag={p,shift}
+ svg.setPointerCapture(e.pointerId)
 }
 svg.onpointermove=e=>{
- if(!drag)return
- const f=430/svg.getBoundingClientRect().width
- shift=[drag[2]+(e.clientX-drag[0])*f,drag[3]+(e.clientY-drag[1])*f];graph()
+ if(!drag||!svg.hasPointerCapture(e.pointerId))return
+ const p=coords(e),dx=p.x-drag.p.x,dy=p.y-drag.p.y
+ if(drag.shift){shift=[drag.shift[0]+dx,drag.shift[1]+dy];graph();return}
+ const {i,r,b,op,X,Y,W,H,input,id}=drag
+ const value=b+r[0]*dx*X/W-r[1]*dy*Y/H
+ const rhs=+value.toFixed(Math.min(10,Math.max(2,3-Math.floor(Math.log10(Math.abs(b)||1)))))
+ if(drag.last===rhs||Math.abs(rhs)>1e8)return
+ drag.last=rhs
+ restore=drag.old
+ const a=input.rows.slice()
+ a[i]=format(r,['x1','x2'])+' '+op+' '+rhs
+ pending={id,index:i,rhs,input:{...input,rows:a}}
+ if(!streaming)requestAnimationFrame(flush)
 }
-svg.onpointerup=svg.onpointercancel=svg.onlostpointercapture=()=>{drag=null}
+svg.onpointerup=svg.onpointercancel=svg.onlostpointercapture=()=>{
+ if(!drag)return
+ const resized=!drag.shift
+ drag=null
+ svg.classList.remove('moving')
+ if(resized){graph();flush()}
+}
 })()

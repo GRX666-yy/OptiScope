@@ -25,14 +25,15 @@
 <dialog id="simplexLab" aria-labelledby="sxTitle">
  <div class="sxHead bar">
   <div class="sxMark"><svg width="25" height="25" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 3v19h19M5 16l7-9 9 6-4 8H5z" fill="#25b79b33"/><path d="M5 21l7-14 9 6" stroke="#ffe49d"/><circle cx="12" cy="7" r="2.4" fill="white"/></svg></div>
-  <div><h2 id="sxTitle">单纯形法与图解法</h2><small>HiGHS · 原始单纯形法</small></div>
+  <div><h2 id="sxTitle">单纯形法与图解法</h2><small id="sxEngine">HiGHS · 原始单纯形法</small></div>
   <span class="grow"></span><button id="sxCurrent">载入当前 LP</button><button id="sxSave" disabled>导出推演</button>
   <button class="close" aria-label="关闭单纯形教学">×</button>
  </div>
  <div class="sxGrid">
   <section class="sxCard sxEditor">
-   <div class="sxTop"><h3>线性规划模型</h3><select id="sxDemo" aria-label="选择示例"><option value="">选择例题</option><option value="basic">生产组合</option><option value="phase">两阶段法</option><option value="equal">等式约束</option><option value="multi">三变量</option><option value="none">不可行</option><option value="open">无界</option></select></div>
+   <div class="sxTop"><h3>线性规划模型</h3><select id="sxDemo" aria-label="选择示例"><option value="">选择例题</option><option value="basic">生产组合</option><option value="dual">对偶换基</option><option value="phase">两阶段法</option><option value="equal">等式约束</option><option value="multi">三变量</option><option value="none">不可行</option><option value="open">无界</option></select></div>
    <div class="sxInputs">
+    <label>求解方法<select id="sxMethod"><option value="primal">原始单纯形法</option><option value="dual">对偶单纯形法</option></select></label>
     <div class="sxPair"><label>优化方向<select id="sxSense"><option value="max">最大化</option><option value="min">最小化</option></select></label><label>变量数<input id="sxN" type="number" value="2" min="2" max="12"></label></div>
     <label>目标函数 Z<input type="text" id="sxObj" spellcheck="false" placeholder="3x1 + 5x2"></label>
     <div class="sxTop"><label for="sxCount">约束条数</label><input id="sxCount" type="number" min="1" max="40" value="3"></div>
@@ -49,17 +50,18 @@
    <div class="sxStats" id="sxStats" aria-live="polite"></div>
    <div class="sxViews">
     <section class="sxCard sxPicture">
-     <div class="sxTop"><h3 id="sxGraphTitle">图解法</h3><div class="sxTools"><button id="sxMinus" aria-label="缩小">−</button><button id="sxReset">复位</button><button id="sxPlus" aria-label="放大">＋</button></div></div>
+     <div class="sxTop"><h3 id="sxGraphTitle">图解法</h3><div class="sxTools"><button id="sxRevert" disabled>撤销拖动</button><button id="sxMinus" aria-label="缩小">−</button><button id="sxReset">复位</button><button id="sxPlus" aria-label="放大">＋</button></div></div>
      <div id="sxAxes" hidden><select id="sxAxisX" aria-label="横轴变量"></select> × <select id="sxAxisY" aria-label="纵轴变量"></select></div>
      <svg id="sxGraph" viewBox="0 0 430 332" role="img" aria-label="可行域、当前基解和单纯形路径"></svg>
      <div id="sxLegend"><span>可行域</span><span>目标等值线</span><span>当前点</span><span>下一步</span></div>
-     <div id="sxPoint"></div>
+     <div id="sxLive"></div><div id="sxPoint"></div>
      <details id="sxGeo"><summary id="sxGeoLabel"></summary><div id="sxGeoList"></div></details>
     </section>
     <section class="sxCard sxBoard">
-     <div class="sxTop"><h3>单纯形表</h3><div class="sxTools"><button id="sxFraction" aria-pressed="false">分数</button><button id="sxFull" title="展开单纯形表">展开</button></div></div>
-     <div class="sxScroll" tabindex="0" id="sxTable"></div>
+     <div class="sxTop"><h3>单纯形表</h3><div class="sxTools"><button id="sxManual" aria-pressed="false">手选主元</button><button id="sxUndo" disabled>撤销换基</button><button id="sxFraction" aria-pressed="false">分数</button><button id="sxFull" title="展开单纯形表">展开</button></div></div>
+     <div id="sxHelp"></div><div class="sxScroll" tabindex="0" id="sxTable"></div>
      <div id="sxWhy" aria-live="polite"></div>
+     <details id="sxSens"><summary id="sxSensTitle">灵敏度分析</summary><div id="sxSensBody"></div></details>
      <details><summary>标准化与行变换</summary><div id="sxAlgebra"></div></details>
     </section>
    </div>

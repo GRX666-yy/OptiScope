@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from alp_adapter import MODULE, SHA256
 
-URL = 'https://github.com/GRX666-yy/OptiScope/releases/download/v1.7.0/OptiScope-Windows-x64.zip'
+URL = 'https://github.com/GRX666-yy/OptiScope/releases/download/v1.8.0/OptiScope-Windows-x64.zip'
 
 
 def install(archive):

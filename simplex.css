@@ -78,3 +78,22 @@
 #sxGeoList{display:flex;gap:5px;flex-wrap:wrap;margin-top:8px}
 #simplexLab #sxGeoList button{padding:5px 8px;font-size:12px}
 #sxGeoList .winner{background:#e4f6ef;color:#046758;border-color:#94d1c1}
+
+#simplexLab #sxMethod{display:block;width:100%;margin-top:4px;color:#075e59;background:#f1faf8;border-color:#aedbd3}
+#sxGraph text{pointer-events:none;user-select:none}
+#sxGraph [data-boundary],#sxGraph.moving{cursor:move}
+#sxGraph [data-boundary]:hover circle{stroke:#123953}
+#sxLive,#sxHelp{font-size:12px;color:#056f63;font-weight:600}
+#sxLive:not(:empty),#sxHelp:not(:empty){margin-top:8px}
+#simplexLab #sxManual[aria-pressed=true]{color:white;background:#08786d}
+#simplexLab .sxPick{padding:3px 8px;min-width:31px;box-shadow:inset 0 0 0 1.5px #00a08b;background:#effaf7;color:#046a5c;font-weight:700;border:0}
+#simplexLab .sxPick:hover{background:#ffd48e;color:#612b00}
+#sxSens{padding:10px 12px;border-radius:9px;border:1px solid #c6e1de;background:#f9fdfc}
+#sxSens summary{color:#076c61;font-size:13px;font-weight:650}
+.sxReport{overflow:auto;max-height:29vh;margin:6px 0}
+.sxReport table{width:100%;font-size:12px;font-variant-numeric:tabular-nums;border-collapse:collapse;white-space:nowrap}
+.sxReport td,.sxReport th{text-align:right;border:0;border-bottom:1px solid #dcece8;padding:6px}
+.sxReport thead th{position:sticky;top:0;background:#e8f5f1}
+.sxReport tr>*:first-child{text-align:left;color:#08675e}
+.sxReport tr:hover td{background:#fff3cf}
+#simplexLab .sxTools{flex-wrap:wrap}
